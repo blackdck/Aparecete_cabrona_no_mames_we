@@ -1,0 +1,411 @@
+extends Node3D
+## Construye la casa (laberinto procedural), el ambiente, el HUD
+## y conecta jugador, entidad y estado global.
+
+const UNIT := 2.5
+const WALL_H := 3.2
+const MAZE_W := 8
+const MAZE_H := 8
+
+var open_cells: Array[Vector2i] = []
+var player: CharacterBody3D
+var entity: Node3D
+var hud: CanvasLayer
+var exit_door: MeshInstance3D
+var exit_mat: StandardMaterial3D
+var _ambient_whisper: AudioStreamPlayer
+var _event_timer := 18.0
+var _maze: Array = []
+var _half_w := 0.0
+var _half_h := 0.0
+
+
+func _ready() -> void:
+	Game.reset()
+	_build_environment()
+	_generate_maze()
+	_build_geometry()
+	_place_lamps()
+	_place_pickups()
+	_place_exit()
+	_spawn_player_and_entity()
+	_build_hud()
+	_ambient_whisper = AudioStreamPlayer.new()
+	_ambient_whisper.stream = AudioGen.whispers(11.0)
+	_ambient_whisper.volume_db = -38.0
+	add_child(_ambient_whisper)
+	var drone := AudioStreamPlayer.new()
+	drone.stream = AudioGen.drone(9.0)
+	drone.volume_db = -14.0
+	add_child(drone)
+	drone.play()
+	Game.game_ended.connect(_on_game_ended)
+
+
+func _build_environment() -> void:
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.004, 0.004, 0.008)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.16, 0.19, 0.27)
+	env.ambient_light_energy = 0.28
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.03, 0.03, 0.05)
+	env.fog_density = 0.035
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.028
+	env.volumetric_fog_albedo = Color(0.32, 0.34, 0.42)
+	env.volumetric_fog_length = 26.0
+	we.environment = env
+	add_child(we)
+
+
+func _generate_maze() -> void:
+	var size_w := MAZE_W * 2 + 1
+	var size_h := MAZE_H * 2 + 1
+	_maze = []
+	for y in size_h:
+		var row := []
+		row.resize(size_w)
+		row.fill(1)
+		_maze.append(row)
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var visited := {}
+	var stack: Array[Vector2i] = [Vector2i(0, 0)]
+	visited[Vector2i(0, 0)] = true
+	_maze[1][1] = 0
+	while not stack.is_empty():
+		var cur: Vector2i = stack.back()
+		var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+		dirs.shuffle()
+		var moved := false
+		for d in dirs:
+			var nxt: Vector2i = cur + d
+			if nxt.x < 0 or nxt.y < 0 or nxt.x >= MAZE_W or nxt.y >= MAZE_H:
+				continue
+			if visited.has(nxt):
+				continue
+			visited[nxt] = true
+			_maze[nxt.y * 2 + 1][cur.x * 2 + 1 + d.x] = 0
+			_maze[nxt.y * 2 + 1][nxt.x * 2 + 1] = 0
+			stack.append(nxt)
+			moved = true
+			break
+		if not moved:
+			stack.pop_back()
+	for i in MAZE_W * 2:
+		var wx := rng.randi_range(1, size_w - 2)
+		var wy := rng.randi_range(1, size_h - 2)
+		if _maze[wy][wx] == 1:
+			_maze[wy][wx] = 0
+	for y in size_h:
+		for x in size_w:
+			if _maze[y][x] == 0:
+				open_cells.append(Vector2i(x, y))
+	_half_w = size_w * UNIT * 0.5
+	_half_h = size_h * UNIT * 0.5
+
+
+func cell_to_world(cell: Vector2i) -> Vector3:
+	return Vector3(
+		(cell.x + 0.5) * UNIT - _half_w,
+		0.0,
+		(cell.y + 0.5) * UNIT - _half_h
+	)
+
+
+func _build_geometry() -> void:
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = Color(0.11, 0.11, 0.14)
+	wall_mat.roughness = 0.92
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.07, 0.07, 0.09)
+	floor_mat.roughness = 0.85
+	var ceil_mat := StandardMaterial3D.new()
+	ceil_mat.albedo_color = Color(0.05, 0.05, 0.07)
+	ceil_mat.roughness = 1.0
+
+	var total_w := (MAZE_W * 2 + 1) * UNIT
+	var total_h := (MAZE_H * 2 + 1) * UNIT
+
+	_add_box(Vector3(0, -0.15, 0), Vector3(total_w + UNIT, 0.3, total_h + UNIT), floor_mat, true)
+	_add_box(Vector3(0, WALL_H + 0.15, 0), Vector3(total_w + UNIT, 0.3, total_h + UNIT), ceil_mat, true)
+
+	var wall_shape := BoxShape3D.new()
+	wall_shape.size = Vector3(UNIT, WALL_H, UNIT)
+	for y in _maze.size():
+		for x in _maze[y].size():
+			if _maze[y][x] != 1:
+				continue
+			var pos := Vector3((x + 0.5) * UNIT - _half_w, WALL_H * 0.5, (y + 0.5) * UNIT - _half_h)
+			var body := StaticBody3D.new()
+			body.position = pos
+			var col := CollisionShape3D.new()
+			col.shape = wall_shape
+			body.add_child(col)
+			var mesh := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(UNIT, WALL_H, UNIT)
+			mesh.mesh = box
+			mesh.material_override = wall_mat
+			body.add_child(mesh)
+			add_child(body)
+
+
+func _add_box(pos: Vector3, size: Vector3, mat: Material, with_collision: bool) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	col.shape = shape
+	body.add_child(col)
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = mat
+	body.add_child(mesh)
+	add_child(body)
+
+
+func _place_lamps() -> void:
+	var bulb_mat := StandardMaterial3D.new()
+	bulb_mat.emission_enabled = true
+	bulb_mat.emission = Color(1.0, 0.82, 0.55)
+	bulb_mat.emission_energy_multiplier = 2.2
+	bulb_mat.albedo_color = Color(0.3, 0.28, 0.22)
+	var lamp_script := preload("res://scripts/flicker_light.gd")
+	var placed := 0
+	for cell in open_cells:
+		if (cell.x + cell.y) % 4 != 0 or randf() > 0.85:
+			continue
+		placed += 1
+		var lamp: OmniLight3D = lamp_script.new()
+		lamp.omni_range = 6.5
+		lamp.light_energy = 1.15
+		lamp.light_color = Color(1.0, 0.78, 0.52)
+		lamp.omni_attenuation = 1.6
+		lamp.position = cell_to_world(cell) + Vector3(0, WALL_H - 0.35, 0)
+		var bulb := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.06
+		sphere.height = 0.12
+		bulb.mesh = sphere
+		bulb.material_override = bulb_mat
+		bulb.position = Vector3(0, -0.08, 0)
+		lamp.add_child(bulb)
+		add_child(lamp)
+	if placed < 6:
+		for i in 6 - placed:
+			var cell := open_cells[randi() % open_cells.size()]
+			var lamp: OmniLight3D = lamp_script.new()
+			lamp.omni_range = 6.5
+			lamp.light_energy = 1.15
+			lamp.light_color = Color(1.0, 0.78, 0.52)
+			lamp.position = cell_to_world(cell) + Vector3(0, WALL_H - 0.35, 0)
+			add_child(lamp)
+
+
+func _bfs_distances(start: Vector2i) -> Dictionary:
+	var dist := {start: 0}
+	var queue: Array[Vector2i] = [start]
+	while not queue.is_empty():
+		var cur: Vector2i = queue.pop_front()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nxt: Vector2i = cur + d
+			if nxt.x < 0 or nxt.y < 0 or nxt.x >= _maze[0].size() or nxt.y >= _maze.size():
+				continue
+			if _maze[nxt.y][nxt.x] != 0 or dist.has(nxt):
+				continue
+			dist[nxt] = dist[cur] + 1
+			queue.append(nxt)
+	return dist
+
+
+func _place_pickups() -> void:
+	var note_mat := StandardMaterial3D.new()
+	note_mat.albedo_color = Color(0.92, 0.9, 0.82)
+	note_mat.emission_enabled = true
+	note_mat.emission = Color(0.9, 0.88, 0.8)
+	note_mat.emission_energy_multiplier = 0.35
+	var battery_mat := StandardMaterial3D.new()
+	battery_mat.albedo_color = Color(0.15, 0.5, 0.2)
+	battery_mat.emission_enabled = true
+	battery_mat.emission = Color(0.1, 0.9, 0.2)
+	battery_mat.emission_energy_multiplier = 0.9
+
+	var start := Vector2i(1, 1)
+	var dist := _bfs_distances(start)
+	var sorted_cells: Array[Vector2i] = []
+	for cell in open_cells:
+		if dist.has(cell) and cell != start:
+			sorted_cells.append(cell)
+	sorted_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return dist[a] > dist[b])
+
+	var chosen: Array[Vector2i] = []
+	for cell in sorted_cells:
+		if chosen.size() >= Game.TOTAL_NOTES:
+			break
+		var ok := true
+		for c in chosen:
+			if absi(c.x - cell.x) + absi(c.y - cell.y) < 6:
+				ok = false
+				break
+		if ok:
+			chosen.append(cell)
+
+	for i in chosen.size():
+		var note := StaticBody3D.new()
+		note.add_to_group("note")
+		note.set_meta("note_index", i)
+		note.position = cell_to_world(chosen[i]) + Vector3(0, 0.04, 0)
+		note.rotation.y = randf_range(0.0, TAU)
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(0.5, 0.25, 0.5)
+		col.shape = shape
+		col.position = Vector3(0, 0.1, 0)
+		note.add_child(col)
+		var mesh := MeshInstance3D.new()
+		var paper := BoxMesh.new()
+		paper.size = Vector3(0.28, 0.012, 0.38)
+		mesh.mesh = paper
+		mesh.material_override = note_mat
+		note.add_child(mesh)
+		add_child(note)
+
+	var battery_cells := open_cells.duplicate()
+	battery_cells.shuffle()
+	var placed_batteries := 0
+	for cell in battery_cells:
+		if placed_batteries >= 3:
+			break
+		if dist.get(cell, 999) < 3:
+			continue
+		placed_batteries += 1
+		var battery := StaticBody3D.new()
+		battery.add_to_group("battery")
+		battery.position = cell_to_world(cell) + Vector3(randf_range(-0.5, 0.5), 0.1, randf_range(-0.5, 0.5))
+		var col := CollisionShape3D.new()
+		var shape := CylinderShape3D.new()
+		shape.radius = 0.06
+		shape.height = 0.24
+		col.shape = shape
+		battery.add_child(col)
+		var mesh := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.05
+		cyl.bottom_radius = 0.05
+		cyl.height = 0.22
+		mesh.mesh = cyl
+		mesh.material_override = battery_mat
+		battery.add_child(mesh)
+		add_child(battery)
+
+
+func _place_exit() -> void:
+	var far_cell := Vector2i(1, 1)
+	var dist := _bfs_distances(far_cell)
+	var best := far_cell
+	for cell in open_cells:
+		if dist.get(cell, 0) > dist.get(best, 0):
+			best = cell
+	var pos := cell_to_world(best)
+	exit_mat = StandardMaterial3D.new()
+	exit_mat.albedo_color = Color(0.35, 0.02, 0.02)
+	exit_mat.emission_enabled = true
+	exit_mat.emission = Color(0.8, 0.05, 0.05)
+	exit_mat.emission_energy_multiplier = 0.25
+	exit_door = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(1.3, 2.5, 0.16)
+	exit_door.mesh = box
+	exit_door.material_override = exit_mat
+	exit_door.position = pos + Vector3(0, 1.25, 0)
+	var body := StaticBody3D.new()
+	body.add_to_group("exit")
+	body.position = exit_door.position
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.3, 2.5, 0.16)
+	col.shape = shape
+	body.add_child(col)
+	add_child(body)
+	add_child(exit_door)
+
+
+func _spawn_player_and_entity() -> void:
+	var player_script := preload("res://scripts/player.gd")
+	player = CharacterBody3D.new()
+	player.set_script(player_script)
+	player.position = cell_to_world(Vector2i(1, 1)) + Vector3(0, 0.15, 0)
+	add_child(player)
+	player.lamps = get_tree().get_nodes_in_group("lamp")
+
+	var entity_script := preload("res://scripts/entity.gd")
+	entity = entity_script.new()
+	entity.position = Vector3(0, 0, 0)
+	add_child(entity)
+	entity.player = player
+	entity.main = self
+
+
+func _build_hud() -> void:
+	var hud_script := preload("res://scripts/hud.gd")
+	hud = hud_script.new()
+	add_child(hud)
+	hud.player = player
+	hud.main = self
+
+
+func _process(delta: float) -> void:
+	if Game.ended:
+		return
+	if exit_mat != null and Game.notes_left() <= 0:
+		exit_mat.emission_energy_multiplier = 0.9 + 0.7 * sin(Time.get_ticks_msec() * 0.004)
+	_event_timer -= delta
+	if _event_timer <= 0.0:
+		_event_timer = randf_range(22.0, 45.0)
+		_ambient_event()
+
+
+func _ambient_event() -> void:
+	var roll := randi() % 3
+	match roll:
+		0:
+			flicker_lights()
+			Game.send_message("¿Escuchaste eso?", 3.5)
+		1:
+			whisper_burst()
+		2:
+			Game.send_message("Algo se movio al fondo del pasillo.", 3.5)
+
+
+func flicker_lights() -> void:
+	for lamp in get_tree().get_nodes_in_group("lamp"):
+		if lamp.has_method("disturb"):
+			lamp.disturb(randi_range(14, 34))
+
+
+func whisper_burst() -> void:
+	if _ambient_whisper == null:
+		return
+	_ambient_whisper.volume_db = -8.0
+	_ambient_whisper.pitch_scale = randf_range(0.8, 1.2)
+	var tween := create_tween()
+	tween.tween_property(_ambient_whisper, "volume_db", -38.0, randf_range(2.5, 4.5))
+
+
+func _on_game_ended(victory: bool, reason: String) -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not victory and is_instance_valid(entity):
+		entity.visible = true
+		var to_player := player.global_position - entity.global_position
+		to_player.y = 0.0
+		if to_player.length() > 0.1:
+			entity.rotation.y = atan2(-to_player.x, -to_player.z)

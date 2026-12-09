@@ -1,0 +1,221 @@
+extends Node3D
+## "La Figura": aparece en el rango periférico, se congela si la miras
+## y te persigue atravesando paredes cuando la cordura está baja.
+
+enum State { DORMANT, LURKING, FROZEN, HUNTING }
+
+const SEE_DOT := 0.72
+const MAX_SEEN_TIME := 2.6
+
+var state: int = State.DORMANT
+var player: CharacterBody3D
+var main: Node3D
+var body: Node3D
+var eyes_mat: StandardMaterial3D
+
+var _timer := 8.0
+var _seen_time := 0.0
+var _unseen_time := 0.0
+var _hunt_speed := 2.35
+var _sting_player: AudioStreamPlayer
+
+
+func _ready() -> void:
+	visible = false
+	_build_body()
+	_sting_player = AudioStreamPlayer.new()
+	_sting_player.stream = AudioGen.sting()
+	_sting_player.volume_db = -6.0
+	add_child(_sting_player)
+
+
+func _build_body() -> void:
+	body = Node3D.new()
+	add_child(body)
+
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.02, 0.02, 0.03)
+	black.roughness = 1.0
+	black.metallic = 0.0
+
+	var torso := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.28
+	capsule.height = 1.85
+	torso.mesh = capsule
+	torso.material_override = black
+	torso.position = Vector3(0, 1.0, 0)
+	body.add_child(torso)
+
+	var head := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.15
+	sphere.height = 0.3
+	head.mesh = sphere
+	head.material_override = black
+	head.position = Vector3(0, 2.05, 0)
+	body.add_child(head)
+
+	eyes_mat = StandardMaterial3D.new()
+	eyes_mat.emission_enabled = true
+	eyes_mat.emission = Color(0.85, 0.05, 0.05)
+	eyes_mat.emission_energy_multiplier = 4.0
+	eyes_mat.albedo_color = Color(0.1, 0, 0)
+	for offset in [-0.055, 0.055]:
+		var eye := MeshInstance3D.new()
+		var eye_mesh := SphereMesh.new()
+		eye_mesh.radius = 0.018
+		eye_mesh.height = 0.036
+		eye.mesh = eye_mesh
+		eye.material_override = eyes_mat
+		eye.position = Vector3(offset, 2.07, -0.13)
+		body.add_child(eye)
+
+
+func _physics_process(delta: float) -> void:
+	if Game.ended or player == null or main == null:
+		return
+	match state:
+		State.DORMANT:
+			_timer -= delta
+			if _timer <= 0.0 and (Game.sanity < 80.0 or _timer < -20.0):
+				_appear()
+		State.LURKING:
+			_process_lurking(delta)
+		State.FROZEN:
+			_process_frozen(delta)
+		State.HUNTING:
+			_process_hunting(delta)
+
+
+func _appear() -> void:
+	var candidates: Array[Vector3] = []
+	var cam_pos: Vector3 = player.camera.global_position
+	var fwd: Vector3 = -player.camera.global_transform.basis.z
+	for cell in main.open_cells:
+		var pos: Vector3 = main.cell_to_world(cell)
+		var flat_dist := Vector2(pos.x - global_position.x, pos.z - global_position.z).length()
+		var dist := cam_pos.distance_to(pos)
+		if dist < 4.5 or dist > 11.0 or flat_dist < 2.0:
+			continue
+		var dir := (pos - cam_pos).normalized()
+		if fwd.dot(dir) < 0.45:
+			candidates.append(pos)
+	if candidates.is_empty():
+		_timer = 3.0
+		return
+	var chosen: Vector3 = candidates[randi() % candidates.size()]
+	chosen.y = 0.0
+	global_position = chosen
+	visible = true
+	state = State.LURKING
+	_timer = randf_range(9.0, 15.0)
+	_seen_time = 0.0
+	_unseen_time = 0.0
+	main.flicker_lights()
+	main.whisper_burst()
+	Game.add_sanity(-3.0)
+
+
+func _process_lurking(delta: float) -> void:
+	_face_player()
+	_timer -= delta
+	if _player_sees_me():
+		state = State.FROZEN
+		_seen_time = 0.0
+		_unseen_time = 0.0
+		_sting_player.pitch_scale = randf_range(0.95, 1.05)
+		_sting_player.play()
+		player.disturb_flashlight(1.2)
+		return
+	if global_position.distance_to(player.global_position) < 1.6:
+		_caught()
+		return
+	if _timer <= 0.0:
+		if Game.sanity < 42.0:
+			state = State.HUNTING
+			_timer = 11.0
+			Game.send_message("Ya no esta de pie. Viene.", 4.0)
+		else:
+			_vanish(4.0)
+
+
+func _process_frozen(delta: float) -> void:
+	_face_player()
+	if _player_sees_me():
+		_unseen_time = 0.0
+		_seen_time += delta
+		Game.add_sanity(-9.0 * delta)
+		eyes_mat.emission_energy_multiplier = 4.0 + 6.0 * (_seen_time / MAX_SEEN_TIME)
+	else:
+		_unseen_time += delta
+		if _unseen_time > 0.7:
+			state = State.LURKING
+			eyes_mat.emission_energy_multiplier = 4.0
+			return
+	if _seen_time >= MAX_SEEN_TIME:
+		_vanish(9.0)
+	elif global_position.distance_to(player.global_position) < 1.3:
+		_caught()
+
+
+func _process_hunting(delta: float) -> void:
+	_face_player()
+	_timer -= delta
+	var seen := _player_sees_me()
+	if not seen:
+		var dir := (player.global_position - global_position)
+		dir.y = 0.0
+		if dir.length() > 0.1:
+			global_position += dir.normalized() * _hunt_speed * delta
+		var d := global_position.distance_to(player.global_position)
+		if d < 1.2:
+			_caught()
+			return
+	if _timer <= 0.0:
+		_vanish(6.0)
+
+
+func _player_sees_me() -> bool:
+	var cam: Camera3D = player.camera
+	var cam_pos: Vector3 = cam.global_position
+	var fwd: Vector3 = -cam.global_transform.basis.z
+	var target := global_position + Vector3.UP * 1.5
+	var to_me := target - cam_pos
+	var dist := to_me.length()
+	if dist > 28.0:
+		return false
+	to_me = to_me.normalized()
+	if fwd.dot(to_me) < SEE_DOT:
+		return false
+	var space := player.get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(cam_pos, target, 1, [player.get_rid()])
+	var hit := space.intersect_ray(query)
+	return hit.is_empty()
+
+
+func _face_player() -> void:
+	var dir := player.global_position - global_position
+	dir.y = 0.0
+	if dir.length() > 0.05:
+		var target_yaw := atan2(-dir.x, -dir.z)
+		rotation.y = lerp_angle(rotation.y, target_yaw, 6.0 * get_physics_process_delta_time())
+
+
+func _vanish(penalty: float) -> void:
+	visible = false
+	state = State.DORMANT
+	_timer = randf_range(11.0, 24.0)
+	eyes_mat.emission_energy_multiplier = 4.0
+	Game.add_sanity(-penalty)
+	player.disturb_flashlight(1.6)
+	main.flicker_lights()
+	main.whisper_burst()
+	if penalty >= 9.0:
+		Game.send_message("No debiste sostenerle la mirada.", 4.0)
+
+
+func _caught() -> void:
+	_face_player()
+	_sting_player.play()
+	Game.end_game(false, "Te alcanzo. Siempre te alcanza donde no miras.")
