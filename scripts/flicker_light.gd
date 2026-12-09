@@ -2,6 +2,8 @@ extends OmniLight3D
 ## Lampara de techo con parpadeo organico. is_on lo consultan otros scripts.
 
 var is_on := true
+var dead := false
+var forced_off := false
 var _t := 1.0
 var _flicker_left := 0
 var _base_energy := 1.15
@@ -16,6 +18,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_t -= _delta
+	if dead or forced_off:
+		visible = false
+		light_energy = 0.0
+		return
 	if _t > 0.0:
 		return
 	if _flicker_left > 0:

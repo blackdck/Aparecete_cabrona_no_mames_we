@@ -201,7 +201,12 @@ func _on_game_ended(victory: bool, reason: String) -> void:
 		end_title.text = "HAS SALIDO"
 		end_title.add_theme_color_override("font_color", Color(0.55, 0.75, 0.45))
 	end_reason.text = reason
-	end_stats.text = "Sobreviviste %s - %s" % [Game.elapsed_text(), Game.difficulty_name()]
+	if victory:
+		var secs := int(float(Time.get_ticks_msec() - Game.start_ms) / 1000.0)
+		var new_record: bool = Game.record_escape(Game.is_nightmare(), secs)
+		end_stats.text = "Escapaste en %s - %s%s" % [Game.elapsed_text(), Game.difficulty_name(), "  -  ¡NUEVO RECORD!" if new_record else ""]
+	else:
+		end_stats.text = "Sobreviviste %s - %s" % [Game.elapsed_text(), Game.difficulty_name()]
 	message_label.text = ""
 	hint_label.text = ""
 

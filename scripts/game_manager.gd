@@ -25,13 +25,60 @@ func is_nightmare() -> bool:
 
 
 func elapsed_text() -> String:
-	var secs := int(float(Time.get_ticks_msec() - start_ms) / 1000.0)
-	return "%d:%02d" % [secs / 60, secs % 60]
+	return format_secs(int(float(Time.get_ticks_msec() - start_ms) / 1000.0))
 
 
 func _ready() -> void:
 	_setup_inputs()
 	randomize()
+	_load_save()
+
+const SAVE_PATH := "user://eco_save.cfg"
+var best_normal := 0
+var best_nightmare := 0
+var escapes := 0
+
+
+func _load_save() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return
+	best_normal = int(cfg.get_value("eco", "best_normal", 0))
+	best_nightmare = int(cfg.get_value("eco", "best_nightmare", 0))
+	escapes = int(cfg.get_value("eco", "escapes", 0))
+
+
+func _save() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("eco", "best_normal", best_normal)
+	cfg.set_value("eco", "best_nightmare", best_nightmare)
+	cfg.set_value("eco", "escapes", escapes)
+	cfg.save(SAVE_PATH)
+
+
+func record_escape(nightmare: bool, seconds: int) -> bool:
+	escapes += 1
+	var new_record := false
+	if nightmare:
+		if best_nightmare == 0 or seconds < best_nightmare:
+			best_nightmare = seconds
+			new_record = true
+	else:
+		if best_normal == 0 or seconds < best_normal:
+			best_normal = seconds
+			new_record = true
+	_save()
+	return new_record
+
+
+func format_secs(total: int) -> String:
+	return "%d:%02d" % [total / 60, total % 60]
+
+
+func best_text() -> String:
+	var n := "--:--" if best_normal == 0 else format_secs(best_normal)
+	var p := "--:--" if best_nightmare == 0 else format_secs(best_nightmare)
+	return "NORMAL %s  |  PESADILLA %s" % [n, p]
 
 
 func _setup_inputs() -> void:

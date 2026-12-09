@@ -33,6 +33,11 @@ func _ready() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 
+	var records := _make_label(16, Color(0.5, 0.46, 0.42))
+	records.text = "Mejor escape - %s\nEscapes totales: %d" % [Game.best_text(), Game.escapes]
+	records.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(records)
+
 	box.add_child(_spacer(26))
 
 	var play := _make_button("JUGAR", 34)

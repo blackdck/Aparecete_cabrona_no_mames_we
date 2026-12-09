@@ -21,6 +21,7 @@ var _snd_knock: AudioStream
 var _snd_breath: AudioStream
 var _beacon_player: AudioStreamPlayer3D
 var _beacon_started := false
+var _blackout_left := 0.0
 var _maze: Array = []
 var _half_w := 0.0
 var _half_h := 0.0
@@ -57,6 +58,7 @@ func _ready() -> void:
 	add_child(drone)
 	drone.play()
 	Game.game_ended.connect(_on_game_ended)
+	Game.notes_changed.connect(_on_notes_changed_house)
 
 
 func _build_environment() -> void:
@@ -333,6 +335,58 @@ func _place_pickups() -> void:
 		note.add_child(mesh)
 		add_child(note)
 
+	var candle_cells := open_cells.duplicate()
+	candle_cells.shuffle()
+	var placed_candles := 0
+	var wax_mat := StandardMaterial3D.new()
+	wax_mat.albedo_color = Color(0.85, 0.8, 0.68)
+	wax_mat.roughness = 0.6
+	var flame_mat := StandardMaterial3D.new()
+	flame_mat.emission_enabled = true
+	flame_mat.emission = Color(1.0, 0.55, 0.15)
+	flame_mat.emission_energy_multiplier = 3.0
+	flame_mat.albedo_color = Color(1.0, 0.7, 0.3)
+	for cell in candle_cells:
+		if placed_candles >= 3:
+			break
+		if dist.get(cell, 999) < 5 or cell == exit_cell:
+			continue
+		placed_candles += 1
+		var candle := StaticBody3D.new()
+		candle.add_to_group("candle")
+		candle.position = cell_to_world(cell) + Vector3(randf_range(-0.4, 0.4), 0.0, randf_range(-0.4, 0.4))
+		var ccol := CollisionShape3D.new()
+		var cshape := BoxShape3D.new()
+		cshape.size = Vector3(0.4, 0.5, 0.4)
+		ccol.shape = cshape
+		ccol.position = Vector3(0, 0.25, 0)
+		candle.add_child(ccol)
+		var wax := MeshInstance3D.new()
+		var wax_mesh := CylinderMesh.new()
+		wax_mesh.top_radius = 0.05
+		wax_mesh.bottom_radius = 0.06
+		wax_mesh.height = 0.24
+		wax.mesh = wax_mesh
+		wax.material_override = wax_mat
+		wax.position = Vector3(0, 0.12, 0)
+		candle.add_child(wax)
+		var flame := MeshInstance3D.new()
+		var flame_mesh := SphereMesh.new()
+		flame_mesh.radius = 0.03
+		flame_mesh.height = 0.06
+		flame.mesh = flame_mesh
+		flame.material_override = flame_mat
+		flame.position = Vector3(0, 0.29, 0)
+		candle.add_child(flame)
+		var glow := OmniLight3D.new()
+		glow.light_color = Color(1.0, 0.62, 0.25)
+		glow.light_energy = 0.9
+		glow.omni_range = 3.5
+		glow.omni_attenuation = 1.8
+		glow.position = Vector3(0, 0.35, 0)
+		candle.add_child(glow)
+		add_child(candle)
+
 	var battery_cells := open_cells.duplicate()
 	battery_cells.shuffle()
 	var placed_batteries := 0
@@ -485,9 +539,51 @@ func _build_hud() -> void:
 	touch.player = player
 
 
+func _on_notes_changed_house(count: int) -> void:
+	var lamps := get_tree().get_nodes_in_group("lamp")
+	var alive: Array = []
+	for l in lamps:
+		var lamp: OmniLight3D = l
+		if lamp.get("dead"):
+			continue
+		alive.append(lamp)
+	alive.shuffle()
+	var to_kill := int(ceil(float(alive.size()) * 0.22))
+	if alive.size() - to_kill < 2:
+		to_kill = maxi(0, alive.size() - 2)
+	for i in to_kill:
+		var lamp: OmniLight3D = alive[i]
+		lamp.set("dead", true)
+		lamp.is_on = false
+		lamp.visible = false
+		lamp.light_energy = 0.0
+	if to_kill > 0:
+		Game.send_message("La casa se apaga un poco mas.", 3.0)
+	if count == 3:
+		_blackout()
+	elif count == 4:
+		whisper_burst()
+		flicker_lights()
+
+
+func _blackout() -> void:
+	_blackout_left = 3.5
+	for l in get_tree().get_nodes_in_group("lamp"):
+		var lamp: OmniLight3D = l
+		if not lamp.get("dead"):
+			lamp.set("forced_off", true)
+	Game.send_message("APAGON. Quedate quieto.", 4.0)
+	whisper_burst()
+
+
 func _process(delta: float) -> void:
 	if Game.ended:
 		return
+	if _blackout_left > 0.0:
+		_blackout_left -= delta
+		if _blackout_left <= 0.0:
+			for l in get_tree().get_nodes_in_group("lamp"):
+				lamp_set_forced(l, false)
 	if exit_mat != null and Game.notes_left() <= 0:
 		exit_mat.emission_energy_multiplier = 0.9 + 0.7 * sin(Time.get_ticks_msec() * 0.004)
 		if not _beacon_started:
@@ -572,3 +668,7 @@ func _on_game_ended(victory: bool, reason: String) -> void:
 		to_player.y = 0.0
 		if to_player.length() > 0.1:
 			entity.rotation.y = atan2(-to_player.x, -to_player.z)
+
+
+func lamp_set_forced(l: Node, value: bool) -> void:
+	l.set("forced_off", value)

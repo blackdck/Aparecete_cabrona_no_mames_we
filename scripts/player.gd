@@ -269,6 +269,13 @@ func _update_interact() -> void:
 			Game.send_message("Bateria repuesta.", 2.5)
 			Game.set_hint("")
 			target.queue_free()
+	elif target.is_in_group("candle"):
+		Game.set_hint("E - Tomar la vela")
+		if interact_just:
+			Game.add_sanity(25.0)
+			Game.send_message("La calma dura poco, pero calma.", 3.0)
+			Game.set_hint("")
+			target.queue_free()
 	elif target.is_in_group("exit"):
 		if Game.notes_left() <= 0:
 			Game.set_hint("E - Abrir la puerta")
