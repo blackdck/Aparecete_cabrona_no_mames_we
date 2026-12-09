@@ -11,6 +11,7 @@ const TOTAL_NOTES := 5
 
 var sanity := 100.0
 var notes_found := 0
+var has_key := false
 var ended := false
 var difficulty := 0
 var start_ms := 0
@@ -103,6 +104,7 @@ func _add_key_action(action: String, keycode: Key) -> void:
 func reset() -> void:
 	sanity = 100.0
 	notes_found = 0
+	has_key = false
 	ended = false
 	start_ms = Time.get_ticks_msec()
 

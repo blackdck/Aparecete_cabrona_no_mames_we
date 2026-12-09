@@ -384,3 +384,35 @@ static func painting(seed_val := 401, size := 128) -> ImageTexture:
 			img.set_pixel(x, y, col)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+static func silhouette() -> ImageTexture:
+	var w := 128
+	var h := 256
+	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var u: float = (float(x) - 64.0) / 64.0
+			var v: float = float(y) / 256.0
+			var half := 0.0
+			if v < 0.30:
+				var head_v: float = clampf(v / 0.30, 0.0, 1.0)
+				half = 0.17 * sin(PI * head_v)
+			elif v < 0.44:
+				half = 0.30 - (v - 0.30) * 0.55
+			else:
+				half = 0.145 - (v - 0.44) * 0.09
+			var a: float = clampf((half - absf(u)) * 22.0, 0.0, 1.0)
+			if a > 0.02:
+				img.set_pixel(x, y, Color(0.02, 0.015, 0.025, a))
+	for e in [[50, 92], [78, 92]]:
+		var ex: int = e[0]
+		var ey: int = e[1]
+		for dy in range(-2, 3):
+			for dx in range(-3, 4):
+				var px: int = ex + dx
+				var py: int = ey + dy
+				if px >= 0 and py >= 0 and px < w and py < h:
+					if float(dx * dx) / 9.0 + float(dy * dy) / 4.0 <= 1.0:
+						img.set_pixel(px, py, Color(0.78, 0.74, 0.6, 0.9))
+	return ImageTexture.create_from_image(img)

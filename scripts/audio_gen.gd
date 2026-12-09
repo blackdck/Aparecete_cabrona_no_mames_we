@@ -243,3 +243,21 @@ static func hiss() -> AudioStreamWAV:
 		var env: float = minf(t / 0.02, 1.0) * exp(-t * 4.5)
 		s[i] = v * env * 0.7
 	return wav_from_samples(s, false)
+
+
+static func key_chime() -> AudioStreamWAV:
+	var duration := 1.1
+	var n := int(duration * SAMPLE_RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / SAMPLE_RATE
+		var v := 0.0
+		v += sin(TAU * 1568.0 * t) * exp(-t * 5.0) * 0.45
+		v += sin(TAU * 2093.0 * t) * exp(-t * 7.0) * 0.22
+		var t2 := t - 0.38
+		if t2 > 0.0:
+			v += sin(TAU * 1245.0 * t2) * exp(-t2 * 5.0) * 0.4
+			v += sin(TAU * 1865.0 * t2) * exp(-t2 * 7.0) * 0.18
+		s[i] = v * 0.7
+	return wav_from_samples(s, false)

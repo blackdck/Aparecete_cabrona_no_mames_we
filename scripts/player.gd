@@ -285,13 +285,22 @@ func _update_interact() -> void:
 			Game.send_message("La calma dura poco, pero calma.", 3.0)
 			Game.set_hint("")
 			target.queue_free()
+	elif target.is_in_group("key"):
+		Game.set_hint("E - Tomar la llave")
+		if interact_just:
+			Game.has_key = true
+			Game.send_message("La llave esta tibia. Ella ya lo sabe.", 4.0)
+			Game.set_hint("")
+			target.queue_free()
 	elif target.is_in_group("exit"):
-		if Game.notes_left() <= 0:
+		if Game.notes_left() > 0:
+			Game.set_hint("Sellada. Faltan %d voces." % Game.notes_left())
+		elif Game.has_key:
 			Game.set_hint("E - Abrir la puerta")
 			if interact_just:
 				Game.end_game(true, "Saliste. Pero la casa salio contigo.")
 		else:
-			Game.set_hint("Sellada. Faltan %d voces." % Game.notes_left())
+			Game.set_hint("Cerrada con llave. Aparecio con la ultima voz.")
 
 
 func _pick_note(note: Node) -> void:

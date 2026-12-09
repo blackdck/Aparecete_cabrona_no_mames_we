@@ -251,9 +251,10 @@ func _process(delta: float) -> void:
 	crosshair.color.a = 0.35 if hint_label.text == "" else 0.75
 
 	if player != null and is_instance_valid(player):
-		info_label.text = "Voces %d/%d   Batería %d%%   Aliento %d%%   Cordura %d%%" % [
+		var key_tag: String = "   LLAVE" if Game.has_key else ""
+		info_label.text = "Voces %d/%d   Batería %d%%   Aliento %d%%   Cordura %d%%%s" % [
 			Game.notes_found, Game.TOTAL_NOTES,
-			int(player.battery), int(player.stamina), int(Game.sanity)
+			int(player.battery), int(player.stamina), int(Game.sanity), key_tag
 		]
 		var frac: float = clampf(Game.sanity / 100.0, 0.0, 1.0)
 		sanity_fill.offset_right = sanity_fill.offset_left + 206.0 * frac

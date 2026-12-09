@@ -606,6 +606,71 @@ func _on_notes_changed_house(count: int) -> void:
 	elif count == 4:
 		whisper_burst()
 		flicker_lights()
+	if count >= Game.TOTAL_NOTES:
+		_spawn_key()
+
+
+func _spawn_key() -> void:
+	var candidates: Array[Vector2i] = []
+	for c in open_cells:
+		if c != exit_cell and not _blocked_cells.has(c):
+			candidates.append(c)
+	if candidates.is_empty():
+		return
+	var cell: Vector2i = candidates[randi() % candidates.size()]
+	var key := StaticBody3D.new()
+	key.add_to_group("key")
+	key.position = cell_to_world(cell) + Vector3(0.0, 0.85, 0.0)
+	var kcol := CollisionShape3D.new()
+	var kshape := SphereShape3D.new()
+	kshape.radius = 0.45
+	kcol.shape = kshape
+	key.add_child(kcol)
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(0.85, 0.65, 0.2)
+	gold.metallic = 0.9
+	gold.roughness = 0.25
+	gold.emission_enabled = true
+	gold.emission = Color(0.9, 0.7, 0.2)
+	gold.emission_energy_multiplier = 0.55
+	var ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.07
+	ring_mesh.outer_radius = 0.12
+	ring.mesh = ring_mesh
+	ring.material_override = gold
+	ring.position = Vector3(0, 0.06, 0)
+	key.add_child(ring)
+	var stem := MeshInstance3D.new()
+	var stem_mesh := CylinderMesh.new()
+	stem_mesh.top_radius = 0.02
+	stem_mesh.bottom_radius = 0.02
+	stem_mesh.height = 0.22
+	stem.mesh = stem_mesh
+	stem.material_override = gold
+	stem.position = Vector3(0, -0.08, 0)
+	key.add_child(stem)
+	var tooth := MeshInstance3D.new()
+	var tooth_mesh := BoxMesh.new()
+	tooth_mesh.size = Vector3(0.05, 0.06, 0.05)
+	tooth.mesh = tooth_mesh
+	tooth.material_override = gold
+	tooth.position = Vector3(0.05, -0.17, 0)
+	key.add_child(tooth)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.8, 0.35)
+	glow.light_energy = 1.1
+	glow.omni_range = 3.5
+	key.add_child(glow)
+	var snd := AudioStreamPlayer3D.new()
+	snd.stream = AudioGen.key_chime()
+	snd.volume_db = -4.0
+	snd.max_distance = 18.0
+	key.add_child(snd)
+	add_child(key)
+	snd.play()
+	get_tree().create_timer(6.0).timeout.connect(func() -> void:
+		Game.send_message("Algo cayo en la casa. Suena como metal.", 5.0))
 
 
 func _blackout() -> void:
@@ -830,6 +895,63 @@ func _place_decor() -> void:
 		root.add_child(canvas)
 		add_child(root)
 		placed_paintings += 1
+
+	var mirror_count := 1 if budget else 3
+	var mirror_script := preload("res://scripts/mirror.gd")
+	var sil_tex: ImageTexture = TextureGen.silhouette()
+	var placed_mirrors := 0
+	for f in faces:
+		if placed_mirrors >= mirror_count:
+			break
+		var mpair: Array = f
+		var mwall: Vector2i = mpair[0]
+		var md: Vector2i = mpair[1]
+		var mopen: Vector2i = mwall + md
+		if _blocked_cells.has(mopen) or mopen == exit_cell:
+			continue
+		var mdir3 := Vector3(float(md.x), 0.0, float(md.y))
+		var mirror := mirror_script.new()
+		mirror.position = cell_to_world(mopen) + mdir3 * (UNIT * 0.5 - 0.04)
+		mirror.rotation.y = atan2(-mdir3.x, -mdir3.z)
+		var mframe := MeshInstance3D.new()
+		var mframe_mesh := BoxMesh.new()
+		mframe_mesh.size = Vector3(0.78, 1.5, 0.06)
+		mframe.mesh = mframe_mesh
+		mframe.material_override = wood_mat
+		mirror.add_child(mframe)
+		var glass := MeshInstance3D.new()
+		var glass_mesh := BoxMesh.new()
+		glass_mesh.size = Vector3(0.6, 1.32, 0.03)
+		glass.mesh = glass_mesh
+		var glass_mat := StandardMaterial3D.new()
+		glass_mat.albedo_color = Color(0.06, 0.07, 0.08)
+		glass_mat.metallic = 0.9
+		glass_mat.roughness = 0.12
+		glass_mat.emission_enabled = true
+		glass_mat.emission = Color(0.25, 0.3, 0.35)
+		glass_mat.emission_energy_multiplier = 0.06
+		glass.material_override = glass_mat
+		glass.position = Vector3(0, 0, 0.02)
+		mirror.add_child(glass)
+		var sil_node := MeshInstance3D.new()
+		var sil_mesh := QuadMesh.new()
+		sil_mesh.size = Vector2(0.42, 1.1)
+		sil_node.mesh = sil_mesh
+		var sil_mat := StandardMaterial3D.new()
+		sil_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sil_mat.albedo_texture = sil_tex
+		sil_mat.albedo_color = Color(1, 1, 1, 0)
+		sil_mat.emission_enabled = true
+		sil_mat.emission = Color(0.5, 0.1, 0.1)
+		sil_mat.emission_energy_multiplier = 0.12
+		sil_node.material_override = sil_mat
+		sil_node.position = Vector3(0, 0, -0.03)
+		mirror.add_child(sil_node)
+		mirror.sil_mat = sil_mat
+		mirror.main = self
+		add_child(mirror)
+		placed_mirrors += 1
 
 	var crate_count := 3 if budget else 6
 	var crate_cells := open_cells.duplicate()
