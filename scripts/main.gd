@@ -25,6 +25,7 @@ var _blackout_left := 0.0
 var _maze: Array = []
 var _half_w := 0.0
 var _half_h := 0.0
+var _rooms: Array = []
 
 
 func _ready() -> void:
@@ -39,6 +40,7 @@ func _ready() -> void:
 	_build_environment()
 	_generate_maze()
 	_build_geometry()
+	_place_room_furniture()
 	_pick_exit_cell()
 	_place_lamps()
 	_place_pickups()
@@ -121,6 +123,7 @@ func _generate_maze() -> void:
 		var wy := rng.randi_range(1, size_h - 2)
 		if _maze[wy][wx] == 1 and (wx % 2 == 0) != (wy % 2 == 0):
 			_maze[wy][wx] = 0
+	_carve_rooms(rng)
 	for y in size_h:
 		for x in size_w:
 			if _maze[y][x] == 0:
@@ -253,6 +256,24 @@ func _place_lamps() -> void:
 			lamp.light_color = Color(1.0, 0.78, 0.52)
 			lamp.position = cell_to_world(cell) + Vector3(0, WALL_H - 0.35, 0)
 			add_child(lamp)
+	for r in _rooms:
+		var rect: Rect2i = r
+		var cell := Vector2i(rect.position.x + rect.size.x / 2, rect.position.y + rect.size.y / 2)
+		var room_lamp: OmniLight3D = lamp_script.new()
+		room_lamp.omni_range = 7.5
+		room_lamp.light_energy = 1.3
+		room_lamp.light_color = Color(1.0, 0.78, 0.52)
+		room_lamp.omni_attenuation = 1.6
+		room_lamp.position = cell_to_world(cell) + Vector3(0, WALL_H - 0.35, 0)
+		var bulb := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.06
+		sphere.height = 0.12
+		bulb.mesh = sphere
+		bulb.material_override = bulb_mat
+		bulb.position = Vector3(0, -0.08, 0)
+		room_lamp.add_child(bulb)
+		add_child(room_lamp)
 
 
 func _bfs_distances(start: Vector2i) -> Dictionary:
@@ -419,11 +440,22 @@ func _place_pickups() -> void:
 func _pick_exit_cell() -> void:
 	var start := Vector2i(1, 1)
 	var dist := _bfs_distances(start)
-	var best := start
+	var best := Vector2i(-1, -1)
+	var best_d := -1
 	for cell in open_cells:
-		if dist.get(cell, 0) > dist.get(best, 0):
+		var wall_neighbor := false
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = cell + d
+			if n.x >= 0 and n.y >= 0 and n.x < _maze[0].size() and n.y < _maze.size() and _maze[n.y][n.x] == 1:
+				wall_neighbor = true
+				break
+		if not wall_neighbor:
+			continue
+		if dist.get(cell, 0) > best_d:
+			best_d = dist.get(cell, 0)
 			best = cell
-	exit_cell = best
+	if best.x >= 0:
+		exit_cell = best
 
 
 func _place_exit() -> void:
@@ -672,3 +704,58 @@ func _on_game_ended(victory: bool, reason: String) -> void:
 
 func lamp_set_forced(l: Node, value: bool) -> void:
 	l.set("forced_off", value)
+
+
+func _carve_rooms(rng: RandomNumberGenerator) -> void:
+	var method := RenderingServer.get_current_rendering_method()
+	var budget := method == "gl_compatibility" or method == "mobile"
+	var count := 2 if budget else 4
+	var attempts := 0
+	while _rooms.size() < count and attempts < 40:
+		attempts += 1
+		var w := 3
+		if rng.randf() < 0.4:
+			w = 5
+		var h := 3
+		if rng.randf() < 0.4:
+			h = 5
+		var size_w: int = maze_w * 2 + 1
+		var size_h: int = maze_h * 2 + 1
+		if w > size_w - 2 or h > size_h - 2:
+			continue
+		var x0 := rng.randi_range(1, size_w - w - 1)
+		var y0 := rng.randi_range(1, size_h - h - 1)
+		var rect := Rect2i(x0, y0, w, h)
+		var overlaps := false
+		for r in _rooms:
+			var other: Rect2i = r
+			if rect.intersects(other.grow(1)):
+				overlaps = true
+				break
+		if overlaps:
+			continue
+		_rooms.append(rect)
+		for y in range(y0, y0 + h):
+			for x in range(x0, x0 + w):
+				_maze[y][x] = 0
+
+
+func _place_room_furniture() -> void:
+	if _rooms.is_empty():
+		return
+	var tex: Dictionary = TextureGen.wood_dark()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.95, 0.95, 0.95)
+	mat.albedo_texture = tex["albedo"]
+	mat.normal_enabled = true
+	mat.normal_texture = tex["normal"]
+	mat.roughness = 0.9
+	for r in _rooms:
+		var rect: Rect2i = r
+		if rect.has_point(Vector2i(1, 1)):
+			continue
+		var cell := Vector2i(rect.position.x + rect.size.x / 2, rect.position.y + rect.size.y / 2)
+		var pos := cell_to_world(cell) + Vector3(randf_range(-0.5, 0.5), 0.0, randf_range(-0.5, 0.5))
+		_add_box(pos + Vector3(0.0, 0.75, 0.0), Vector3(1.4, 0.1, 0.9), mat, true)
+		_add_box(pos + Vector3(-0.55, 0.375, 0.0), Vector3(0.1, 0.75, 0.8), mat, true)
+		_add_box(pos + Vector3(0.55, 0.375, 0.0), Vector3(0.1, 0.75, 0.8), mat, true)
