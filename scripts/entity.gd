@@ -18,6 +18,9 @@ var _seen_time := 0.0
 var _unseen_time := 0.0
 var _hunt_speed := 2.35
 var _sting_player: AudioStreamPlayer
+var _head: MeshInstance3D
+var _anim_t := 0.0
+var _twitch_t := 1.2
 
 
 func _ready() -> void:
@@ -40,28 +43,40 @@ func _build_body() -> void:
 
 	var torso := MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.28
-	capsule.height = 1.85
+	capsule.radius = 0.2
+	capsule.height = 2.1
 	torso.mesh = capsule
 	torso.material_override = black
-	torso.position = Vector3(0, 1.0, 0)
+	torso.position = Vector3(0, 1.08, 0)
 	body.add_child(torso)
+
+	for side in [-1.0, 1.0]:
+		var arm := MeshInstance3D.new()
+		var arm_mesh := CapsuleMesh.new()
+		arm_mesh.radius = 0.045
+		arm_mesh.height = 1.2
+		arm.mesh = arm_mesh
+		arm.material_override = black
+		arm.position = Vector3(side * 0.26, 1.45, 0)
+		arm.rotation.z = side * 0.15
+		body.add_child(arm)
 
 	var head := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.15
-	sphere.height = 0.3
+	sphere.radius = 0.12
+	sphere.height = 0.24
 	head.mesh = sphere
 	head.material_override = black
-	head.position = Vector3(0, 2.05, 0)
+	head.position = Vector3(0, 2.22, 0)
 	body.add_child(head)
+	_head = head
 
 	var aura := OmniLight3D.new()
 	aura.light_color = Color(0.8, 0.06, 0.06)
 	aura.light_energy = 0.55
 	aura.omni_range = 2.6
 	aura.omni_attenuation = 2.0
-	aura.position = Vector3(0, 1.9, 0)
+	aura.position = Vector3(0, 2.0, 0)
 	body.add_child(aura)
 
 	eyes_mat = StandardMaterial3D.new()
@@ -69,15 +84,35 @@ func _build_body() -> void:
 	eyes_mat.emission = Color(0.85, 0.05, 0.05)
 	eyes_mat.emission_energy_multiplier = 4.0
 	eyes_mat.albedo_color = Color(0.1, 0, 0)
-	for offset in [-0.055, 0.055]:
+	for offset in [-0.048, 0.048]:
 		var eye := MeshInstance3D.new()
 		var eye_mesh := SphereMesh.new()
-		eye_mesh.radius = 0.018
-		eye_mesh.height = 0.036
+		eye_mesh.radius = 0.022
+		eye_mesh.height = 0.044
 		eye.mesh = eye_mesh
 		eye.material_override = eyes_mat
-		eye.position = Vector3(offset, 2.07, -0.13)
+		eye.position = Vector3(offset, 2.24, -0.105)
 		body.add_child(eye)
+
+func _process(delta: float) -> void:
+	if not visible or Game.ended:
+		return
+	_anim_t += delta
+	_twitch_t -= delta
+	body.rotation.z = sin(_anim_t * 0.6) * 0.02
+	body.position.y = sin(_anim_t * 1.7) * 0.012
+	if _head != null:
+		_head.rotation.z = 0.13 + sin(_anim_t * 0.9) * 0.03
+	if _twitch_t <= 0.0:
+		_twitch_t = randf_range(0.7, 2.2)
+		if _head != null:
+			_head.rotation.y = randf_range(-0.55, 0.55)
+		if randf() < 0.35:
+			body.position.x = randf_range(-0.05, 0.05)
+			body.position.z = randf_range(-0.05, 0.05)
+		else:
+			body.position.x = 0.0
+			body.position.z = 0.0
 
 
 func _physics_process(delta: float) -> void:
