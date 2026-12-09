@@ -36,17 +36,15 @@ func _build_body() -> void:
 	body = Node3D.new()
 	add_child(body)
 
-	var black := StandardMaterial3D.new()
-	black.albedo_color = Color(0.02, 0.02, 0.03)
-	black.roughness = 1.0
-	black.metallic = 0.0
+	var skin := _skin_material(1337, Color(0.92, 0.9, 0.88))
+	var face := _skin_material(404, Color(1.08, 1.04, 1.0))
 
 	var torso := MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
 	capsule.radius = 0.2
 	capsule.height = 2.1
 	torso.mesh = capsule
-	torso.material_override = black
+	torso.material_override = skin
 	torso.position = Vector3(0, 1.08, 0)
 	body.add_child(torso)
 
@@ -56,7 +54,7 @@ func _build_body() -> void:
 		arm_mesh.radius = 0.045
 		arm_mesh.height = 1.2
 		arm.mesh = arm_mesh
-		arm.material_override = black
+		arm.material_override = skin
 		arm.position = Vector3(side * 0.26, 1.45, 0)
 		arm.rotation.z = side * 0.15
 		body.add_child(arm)
@@ -66,7 +64,7 @@ func _build_body() -> void:
 	sphere.radius = 0.12
 	sphere.height = 0.24
 	head.mesh = sphere
-	head.material_override = black
+	head.material_override = face
 	head.position = Vector3(0, 2.22, 0)
 	body.add_child(head)
 	_head = head
@@ -93,6 +91,25 @@ func _build_body() -> void:
 		eye.material_override = eyes_mat
 		eye.position = Vector3(offset, 2.24, -0.105)
 		body.add_child(eye)
+
+
+func _skin_material(seed_val: int, tint: Color) -> StandardMaterial3D:
+	var tex: Dictionary = SkinGen.corpse(seed_val)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.albedo_texture = tex["albedo"]
+	mat.normal_enabled = true
+	mat.normal_texture = tex["normal"]
+	mat.normal_scale = 1.5
+	mat.roughness = 0.82
+	mat.metallic = 0.0
+	mat.rim_enabled = true
+	mat.rim = 0.45
+	mat.rim_tint = 0.7
+	mat.clearcoat_enabled = true
+	mat.clearcoat = 0.3
+	mat.clearcoat_roughness = 0.75
+	return mat
 
 func _process(delta: float) -> void:
 	if not visible or Game.ended:
