@@ -4,8 +4,8 @@ extends Node3D
 
 const UNIT := 2.5
 const WALL_H := 3.2
-const MAZE_W := 8
-const MAZE_H := 8
+var maze_w := 8
+var maze_h := 8
 
 var open_cells: Array[Vector2i] = []
 var player: CharacterBody3D
@@ -22,6 +22,12 @@ var _half_h := 0.0
 
 func _ready() -> void:
 	Game.reset()
+	var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	if compat:
+		Engine.max_fps = 30
+		maze_w = 6
+		maze_h = 6
+		get_viewport().scaling_3d_scale = 0.7
 	_build_environment()
 	_generate_maze()
 	_build_geometry()
@@ -52,7 +58,7 @@ func _build_environment() -> void:
 	env.ambient_light_color = Color(0.16, 0.19, 0.27)
 	env.ambient_light_energy = 0.28
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.fog_enabled = true
+	env.fog_enabled = RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	env.fog_light_color = Color(0.03, 0.03, 0.05)
 	env.fog_density = 0.035
 	env.volumetric_fog_enabled = volumetric_ok
@@ -64,8 +70,8 @@ func _build_environment() -> void:
 
 
 func _generate_maze() -> void:
-	var size_w := MAZE_W * 2 + 1
-	var size_h := MAZE_H * 2 + 1
+	var size_w := maze_w * 2 + 1
+	var size_h := maze_h * 2 + 1
 	_maze = []
 	for y in size_h:
 		var row := []
@@ -85,7 +91,7 @@ func _generate_maze() -> void:
 		var moved := false
 		for d in dirs:
 			var nxt: Vector2i = cur + d
-			if nxt.x < 0 or nxt.y < 0 or nxt.x >= MAZE_W or nxt.y >= MAZE_H:
+			if nxt.x < 0 or nxt.y < 0 or nxt.x >= maze_w or nxt.y >= maze_h:
 				continue
 			if visited.has(nxt):
 				continue
@@ -97,7 +103,7 @@ func _generate_maze() -> void:
 			break
 		if not moved:
 			stack.pop_back()
-	for i in MAZE_W * 2:
+	for i in maze_w * 2:
 		var wx := rng.randi_range(1, size_w - 2)
 		var wy := rng.randi_range(1, size_h - 2)
 		if _maze[wy][wx] == 1 and (wx % 2 == 0) != (wy % 2 == 0):
@@ -129,8 +135,8 @@ func _build_geometry() -> void:
 	ceil_mat.albedo_color = Color(0.05, 0.05, 0.07)
 	ceil_mat.roughness = 1.0
 
-	var total_w := (MAZE_W * 2 + 1) * UNIT
-	var total_h := (MAZE_H * 2 + 1) * UNIT
+	var total_w := (maze_w * 2 + 1) * UNIT
+	var total_h := (maze_h * 2 + 1) * UNIT
 
 	_add_box(Vector3(0, -0.15, 0), Vector3(total_w + UNIT, 0.3, total_h + UNIT), floor_mat, true)
 	_add_box(Vector3(0, WALL_H + 0.15, 0), Vector3(total_w + UNIT, 0.3, total_h + UNIT), ceil_mat, true)

@@ -60,7 +60,7 @@ func _ready() -> void:
 	flashlight.spot_angle_attenuation = 1.4
 	flashlight.light_energy = 1.7
 	flashlight.light_color = Color(1.0, 0.94, 0.82)
-	flashlight.shadow_enabled = true
+	flashlight.shadow_enabled = RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	flashlight.position = Vector3(0.22, -0.12, 0.0)
 	camera.add_child(flashlight)
 
