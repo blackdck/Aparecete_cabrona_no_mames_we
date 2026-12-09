@@ -17,6 +17,7 @@ var battery := 100.0
 var stamina := 100.0
 var sanity_in_lamp_light := false
 var reading_note := false
+var is_sprinting := false
 var disturb_time := 0.0
 var touch_move := Vector2.ZERO
 var touch_sprint := false
@@ -148,6 +149,7 @@ func _physics_process(delta: float) -> void:
 func _update_movement(delta: float) -> void:
 	var input_dir := touch_move if touch_move.length() > 0.06 else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var sprinting := (Input.is_action_pressed("sprint") or touch_sprint) and stamina > 1.0 and input_dir.length() > 0.1
+	is_sprinting = sprinting
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	var wish := (transform.basis * Vector3(input_dir.x, 0, input_dir.y))
 	if wish.length() > 0.01:

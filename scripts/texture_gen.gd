@@ -347,3 +347,40 @@ static func _finish(img: Image, height: PackedFloat32Array, size: int) -> Dictio
 	var albedo_tex := ImageTexture.create_from_image(img)
 	var normal_tex := SkinGen.normal_from_height(height, size)
 	return {"albedo": albedo_tex, "normal": normal_tex}
+
+
+## Retrato oscuro: cara palida con cuencas vacias y escurrimientos.
+static func painting(seed_val := 401, size := 128) -> ImageTexture:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var murk := _noise(seed_val, 0.08, 3)
+	var fine := _noise(seed_val + 77, 0.9, 2)
+	var img: Image = Image.create_empty(size, size, false, Image.FORMAT_RGB8)
+	for y in range(size):
+		for x in range(size):
+			var fx := float(x) / float(size)
+			var fy := float(y) / float(size)
+			var b: float = (murk.get_noise_2d(float(x), float(y)) + 1.0) * 0.5
+			var g: float = (fine.get_noise_2d(float(x), float(y)) + 1.0) * 0.5
+			var col := Color(0.10, 0.09, 0.08).lerp(Color(0.16, 0.14, 0.11), b)
+			var dx := (fx - 0.5) / 0.17
+			var dy := (fy - 0.42) / 0.25
+			if dx * dx + dy * dy < 1.0:
+				var shade := 0.55 + b * 0.2 + (g - 0.5) * 0.1
+				col = Color(shade * 0.95, shade * 0.92, shade * 0.86)
+				var ex := (fx - 0.44) / 0.035
+				var ey := (fy - 0.38) / 0.05
+				var ex2 := (fx - 0.56) / 0.035
+				if ex * ex + ey * ey < 1.0 or ex2 * ex2 + ey * ey < 1.0:
+					col = Color(0.04, 0.03, 0.03)
+				var mx := (fx - 0.5) / 0.06
+				var my := (fy - 0.54) / 0.022
+				if mx * mx + my * my < 1.0:
+					col = Color(0.06, 0.04, 0.04)
+				if (fx > 0.42 and fx < 0.46 or fx > 0.54 and fx < 0.58) and fy > 0.42:
+					var drip: float = (fine.get_noise_2d(float(x) * 3.0, float(y) * 0.4) + 1.0) * 0.5
+					if drip > 0.55 and fy < 0.42 + drip * 0.5:
+						col = Color(0.06, 0.05, 0.05)
+			img.set_pixel(x, y, col)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)

@@ -22,6 +22,9 @@ var _snd_breath: AudioStream
 var _beacon_player: AudioStreamPlayer3D
 var _beacon_started := false
 var _blackout_left := 0.0
+var _blocked_cells: Array[Vector2i] = []
+var _table_tops: Array[Vector3] = []
+var echo: Node3D
 var _maze: Array = []
 var _half_w := 0.0
 var _half_h := 0.0
@@ -42,6 +45,7 @@ func _ready() -> void:
 	_build_geometry()
 	_place_room_furniture()
 	_pick_exit_cell()
+	_place_decor()
 	_place_lamps()
 	_place_pickups()
 	_place_exit()
@@ -558,6 +562,12 @@ func _spawn_player_and_entity() -> void:
 	entity.player = player
 	entity.main = self
 
+	var echo_script := preload("res://scripts/echo.gd")
+	echo = echo_script.new()
+	add_child(echo)
+	echo.player = player
+	echo.main = self
+
 
 func _build_hud() -> void:
 	var hud_script := preload("res://scripts/hud.gd")
@@ -755,7 +765,108 @@ func _place_room_furniture() -> void:
 		if rect.has_point(Vector2i(1, 1)):
 			continue
 		var cell := Vector2i(rect.position.x + rect.size.x / 2, rect.position.y + rect.size.y / 2)
+		_blocked_cells.append(cell)
 		var pos := cell_to_world(cell) + Vector3(randf_range(-0.5, 0.5), 0.0, randf_range(-0.5, 0.5))
+		_table_tops.append(pos + Vector3(0.0, 0.8, 0.0))
 		_add_box(pos + Vector3(0.0, 0.75, 0.0), Vector3(1.4, 0.1, 0.9), mat, true)
 		_add_box(pos + Vector3(-0.55, 0.375, 0.0), Vector3(0.1, 0.75, 0.8), mat, true)
 		_add_box(pos + Vector3(0.55, 0.375, 0.0), Vector3(0.1, 0.75, 0.8), mat, true)
+
+
+func _place_decor() -> void:
+	var method := RenderingServer.get_current_rendering_method()
+	var budget := method == "gl_compatibility" or method == "mobile"
+	var wood_tex: Dictionary = TextureGen.wood_dark()
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color(0.9, 0.9, 0.9)
+	wood_mat.albedo_texture = wood_tex["albedo"]
+	wood_mat.normal_enabled = true
+	wood_mat.normal_texture = wood_tex["normal"]
+	wood_mat.roughness = 0.9
+	var paper_mat := StandardMaterial3D.new()
+	paper_mat.albedo_color = Color(0.9, 0.88, 0.8)
+	paper_mat.albedo_texture = TextureGen.paper()
+
+	var faces: Array = []
+	for y in _maze.size():
+		for x in _maze[y].size():
+			if _maze[y][x] != 1:
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n: Vector2i = Vector2i(x, y) + d
+				if n.x >= 0 and n.y >= 0 and n.x < _maze[0].size() and n.y < _maze.size() and _maze[n.y][n.x] == 0:
+					faces.append([Vector2i(x, y), d])
+	faces.shuffle()
+	var painting_count := 5 if budget else 12
+	var placed_paintings := 0
+	for f in faces:
+		if placed_paintings >= painting_count:
+			break
+		var pair: Array = f
+		var wall: Vector2i = pair[0]
+		var d: Vector2i = pair[1]
+		var open_cell: Vector2i = wall + d
+		if _blocked_cells.has(open_cell) or open_cell == exit_cell:
+			continue
+		var dir3 := Vector3(float(d.x), 0.0, float(d.y))
+		var root := Node3D.new()
+		root.position = cell_to_world(open_cell) + dir3 * (UNIT * 0.5 - 0.04)
+		root.rotation.y = atan2(-dir3.x, -dir3.z)
+		root.rotation.z = randf_range(-0.05, 0.05) if randf() > 0.15 else randf_range(0.08, 0.14)
+		var frame := MeshInstance3D.new()
+		var frame_mesh := BoxMesh.new()
+		frame_mesh.size = Vector3(0.72, 0.92, 0.05)
+		frame.mesh = frame_mesh
+		frame.material_override = wood_mat
+		root.add_child(frame)
+		var canvas := MeshInstance3D.new()
+		var canvas_mesh := BoxMesh.new()
+		canvas_mesh.size = Vector3(0.55, 0.75, 0.02)
+		canvas.mesh = canvas_mesh
+		var paint_mat := StandardMaterial3D.new()
+		paint_mat.albedo_texture = TextureGen.painting(randi())
+		canvas.material_override = paint_mat
+		canvas.position = Vector3(0, 0, -0.035)
+		root.add_child(canvas)
+		add_child(root)
+		placed_paintings += 1
+
+	var crate_count := 3 if budget else 6
+	var crate_cells := open_cells.duplicate()
+	crate_cells.shuffle()
+	var placed_crates := 0
+	for cell in crate_cells:
+		if placed_crates >= crate_count:
+			break
+		if _blocked_cells.has(cell) or cell == exit_cell or cell == Vector2i(1, 1):
+			continue
+		_blocked_cells.append(cell)
+		placed_crates += 1
+		var size := randf_range(0.45, 0.7)
+		var crate := StaticBody3D.new()
+		crate.position = cell_to_world(cell) + Vector3(randf_range(-0.4, 0.4), size * 0.5, randf_range(-0.4, 0.4))
+		crate.rotation.y = randf_range(0.0, TAU)
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(size, size, size)
+		col.shape = shape
+		crate.add_child(col)
+		var mesh := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(size, size, size)
+		mesh.mesh = box
+		mesh.material_override = wood_mat
+		crate.add_child(mesh)
+		add_child(crate)
+
+	for top in _table_tops:
+		var papers := randi_range(1, 2)
+		for i in papers:
+			var paper := MeshInstance3D.new()
+			var paper_mesh := BoxMesh.new()
+			paper_mesh.size = Vector3(0.28, 0.012, 0.38)
+			paper.mesh = paper_mesh
+			paper.material_override = paper_mat
+			paper.position = top + Vector3(randf_range(-0.4, 0.4), 0.02, randf_range(-0.2, 0.2))
+			paper.rotation.y = randf_range(0.0, TAU)
+			add_child(paper)

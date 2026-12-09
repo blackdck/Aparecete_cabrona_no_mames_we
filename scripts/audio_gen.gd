@@ -224,3 +224,22 @@ static func beacon() -> AudioStreamWAV:
 				v += (sin(TAU * 196.0 * tp) * 0.5 + sin(TAU * 392.0 * tp) * 0.25 + sin(TAU * 587.0 * tp) * 0.1) * env
 		s[i] = v * 0.5
 	return wav_from_samples(s, true)
+
+
+static func hiss() -> AudioStreamWAV:
+	var duration := 0.9
+	var n := int(duration * SAMPLE_RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 113
+	var prev := 0.0
+	for i in n:
+		var t := float(i) / SAMPLE_RATE
+		var white := rng.randf_range(-1.0, 1.0)
+		prev = prev * 0.85 + white * 0.15
+		var sweep := 260.0 * exp(-t * 3.0) + 60.0
+		var v := prev * 2.4 * 0.5 + sin(TAU * sweep * t) * 0.2
+		var env: float = minf(t / 0.02, 1.0) * exp(-t * 4.5)
+		s[i] = v * env * 0.7
+	return wav_from_samples(s, false)
