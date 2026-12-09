@@ -19,6 +19,8 @@ var _event_timer := 10.0
 var _snd_creak: AudioStream
 var _snd_knock: AudioStream
 var _snd_breath: AudioStream
+var _beacon_player: AudioStreamPlayer3D
+var _beacon_started := false
 var _maze: Array = []
 var _half_w := 0.0
 var _half_h := 0.0
@@ -304,6 +306,13 @@ func _place_pickups() -> void:
 		if ok:
 			chosen.append(cell)
 
+	if chosen.size() < Game.TOTAL_NOTES:
+		for cell in sorted_cells:
+			if chosen.size() >= Game.TOTAL_NOTES:
+				break
+			if not chosen.has(cell):
+				chosen.append(cell)
+
 	for i in chosen.size():
 		var note := StaticBody3D.new()
 		note.add_to_group("note")
@@ -438,6 +447,13 @@ func _place_exit() -> void:
 	col.shape = shape
 	body.add_child(col)
 	door_root.add_child(body)
+	_beacon_player = AudioStreamPlayer3D.new()
+	_beacon_player.stream = AudioGen.beacon()
+	_beacon_player.volume_db = -14.0
+	_beacon_player.unit_size = 12.0
+	_beacon_player.max_distance = 48.0
+	_beacon_player.position = Vector3(0, 1.4, 0)
+	door_root.add_child(_beacon_player)
 	add_child(door_root)
 
 
@@ -474,6 +490,10 @@ func _process(delta: float) -> void:
 		return
 	if exit_mat != null and Game.notes_left() <= 0:
 		exit_mat.emission_energy_multiplier = 0.9 + 0.7 * sin(Time.get_ticks_msec() * 0.004)
+		if not _beacon_started:
+			_beacon_started = true
+			_beacon_player.play()
+			flicker_lights()
 	_event_timer -= delta
 	if _event_timer <= 0.0:
 		_event_timer = randf_range(22.0, 45.0)

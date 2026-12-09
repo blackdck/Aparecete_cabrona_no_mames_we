@@ -23,6 +23,8 @@ var _anim_t := 0.0
 var _twitch_t := 1.2
 var _breath_player: AudioStreamPlayer3D
 var _screech_player: AudioStreamPlayer3D
+var _rage := 0
+var _endless := false
 
 
 func _ready() -> void:
@@ -43,6 +45,7 @@ func _ready() -> void:
 	_breath_player.max_distance = 24.0
 	_breath_player.volume_db = -7.0
 	add_child(_breath_player)
+	Game.notes_changed.connect(_on_notes_changed)
 
 
 func _build_body() -> void:
@@ -124,6 +127,55 @@ func _skin_material(seed_val: int, tint: Color) -> StandardMaterial3D:
 	mat.clearcoat_roughness = 0.75
 	return mat
 
+func _on_notes_changed(count: int) -> void:
+	_rage = count
+	_hunt_speed = 2.35 + 0.18 * float(_rage)
+	if count >= Game.TOTAL_NOTES and not _endless:
+		_endless = true
+		_start_final_hunt()
+
+
+func _start_final_hunt() -> void:
+	main.flicker_lights()
+	main.whisper_burst()
+	Game.add_sanity(-6.0)
+	Game.send_message("CORRE.", 5.0)
+	if state == State.DORMANT or not visible:
+		_spawn_hunt()
+	else:
+		state = State.HUNTING
+		_timer = 9999.0
+
+
+func _spawn_hunt() -> void:
+	var candidates: Array[Vector3] = []
+	var fallback: Array[Vector3] = []
+	var cam_pos: Vector3 = player.camera.global_position
+	var fwd: Vector3 = -player.camera.global_transform.basis.z
+	for cell in main.open_cells:
+		var pos: Vector3 = main.cell_to_world(cell)
+		pos.y = 0.0
+		var dist := cam_pos.distance_to(pos)
+		if dist < 7.0 or dist > 16.0:
+			continue
+		var dir := (pos - cam_pos).normalized()
+		fallback.append(pos)
+		if fwd.dot(dir) < -0.1:
+			candidates.append(pos)
+	if candidates.is_empty() and not fallback.is_empty():
+		candidates = fallback
+	if candidates.is_empty():
+		_timer = 2.0
+		return
+	global_position = candidates[randi() % candidates.size()]
+	visible = true
+	state = State.HUNTING
+	_timer = 9999.0
+	_screech_player.pitch_scale = randf_range(0.85, 1.0)
+	_screech_player.play()
+	_breath_player.play()
+
+
 func _process(delta: float) -> void:
 	if not visible or Game.ended:
 		return
@@ -151,8 +203,11 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.DORMANT:
 			_timer -= delta
-			if _timer <= 0.0 and (Game.sanity < 85.0 or _timer < -8.0):
-				_appear()
+			if _timer <= 0.0 and (_endless or Game.sanity < 85.0 or _timer < -8.0):
+				if _endless:
+					_spawn_hunt()
+				else:
+					_appear()
 		State.LURKING:
 			_process_lurking(delta)
 		State.FROZEN:
@@ -186,7 +241,7 @@ func _appear() -> void:
 	global_position = chosen
 	visible = true
 	state = State.LURKING
-	_timer = randf_range(13.0, 19.0)
+	_timer = randf_range(13.0, 19.0) + 2.0 * float(_rage)
 	_seen_time = 0.0
 	_unseen_time = 0.0
 	_screech_player.pitch_scale = randf_range(0.9, 1.1)
@@ -213,9 +268,9 @@ func _process_lurking(delta: float) -> void:
 		_caught()
 		return
 	if _timer <= 0.0:
-		if Game.sanity < 42.0:
+		if Game.sanity < 42.0 + 8.0 * float(_rage):
 			state = State.HUNTING
-			_timer = 11.0
+			_timer = 11.0 + 3.0 * float(_rage)
 			Game.send_message("Ya no esta de pie. Viene.", 4.0)
 		else:
 			_vanish(4.0)
@@ -253,7 +308,7 @@ func _process_hunting(delta: float) -> void:
 		if d < 1.2:
 			_caught()
 			return
-	if _timer <= 0.0:
+	if _timer <= 0.0 and not _endless:
 		_vanish(6.0)
 
 
@@ -287,7 +342,10 @@ func _vanish(penalty: float) -> void:
 	visible = false
 	_breath_player.stop()
 	state = State.DORMANT
-	_timer = randf_range(11.0, 24.0)
+	if _endless:
+		_timer = randf_range(3.0, 6.0)
+	else:
+		_timer = randf_range(11.0, 24.0) * (1.0 - 0.15 * float(_rage))
 	eyes_mat.emission_energy_multiplier = 4.0
 	Game.add_sanity(-penalty)
 	player.disturb_flashlight(1.6)

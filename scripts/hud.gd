@@ -144,7 +144,7 @@ void fragment() {
 	title.text = "E C O"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sub := _make_label(20, Color(0.7, 0.68, 0.65))
-	sub.text = "Encuentra las 3 voces. Bajo una luz encendida estás a salvo.\nWASD moverse · Shift correr · F linterna · E interactuar · Esc liberar el ratón"
+	sub.text = "Encuentra las %d voces. Bajo una luz encendida estás a salvo.\nWASD moverse · Shift correr · F linterna · E interactuar · Esc liberar el ratón" % Game.TOTAL_NOTES
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	intro_box.add_child(title)
 	intro_box.add_child(sub)

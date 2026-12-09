@@ -207,3 +207,20 @@ static func breath() -> AudioStreamWAV:
 		var growl := sin(TAU * 52.0 * t) * 0.18
 		s[i] = (prev * 2.2 + growl) * gate * 0.8
 	return wav_from_samples(s, true)
+
+
+static func beacon() -> AudioStreamWAV:
+	var duration := 2.4
+	var n := int(duration * SAMPLE_RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / SAMPLE_RATE
+		var v := 0.0
+		for pulse in [0.0, 1.2]:
+			var tp: float = t - float(pulse)
+			if tp >= 0.0:
+				var env := exp(-tp * 3.2)
+				v += (sin(TAU * 196.0 * tp) * 0.5 + sin(TAU * 392.0 * tp) * 0.25 + sin(TAU * 587.0 * tp) * 0.1) * env
+		s[i] = v * 0.5
+	return wav_from_samples(s, true)

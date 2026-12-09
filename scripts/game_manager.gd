@@ -7,7 +7,7 @@ signal message_sent(text: String, duration: float)
 signal hint_changed(text: String)
 signal game_ended(victory: bool, reason: String)
 
-const TOTAL_NOTES := 3
+const TOTAL_NOTES := 5
 
 var sanity := 100.0
 var notes_found := 0
@@ -57,7 +57,7 @@ func collect_note() -> void:
 	notes_found += 1
 	notes_changed.emit(notes_found)
 	if notes_found >= TOTAL_NOTES:
-		message_sent.emit("Las tres voces te llaman. Busca la puerta roja.", 7.0)
+		message_sent.emit("Las voces ya estan completas. Busca la puerta roja. Ella lo sabe.", 7.0)
 	else:
 		message_sent.emit("Voz %d de %d recuperada." % [notes_found, TOTAL_NOTES], 4.0)
 
@@ -86,5 +86,7 @@ func note_text(index: int) -> String:
 		"\"Hoy volvi a escuchar su voz en la cocina.\nYa no vivo aqui. Llevo anos sin vivir aqui.\"",
 		"\"El pasillo del fondo no estaba ayer.\nLo cuento tres veces y siempre da uno mas.\"",
 		"\"Si eres yo quien lee esto: no apagues la luz.\nElla solo existe donde no miras.\"",
+		"\"Le puse una cama en el cuarto de los espejos.\nCada manana esta hecha. Nadie duerme aqui.\"",
+		"\"La puerta roja no lleva afuera.\nLleva a antes de que esto pasara. No mires atras.\"",
 	]
 	return texts[clampi(index, 0, texts.size() - 1)]
