@@ -9,6 +9,8 @@ var vignette: ColorRect
 var vignette_mat: ShaderMaterial
 var crosshair: ColorRect
 var info_label: Label
+var sanity_fill: ColorRect
+var sanity_tag: Label
 var hint_label: Label
 var message_label: Label
 var note_panel: PanelContainer
@@ -74,6 +76,36 @@ void fragment() {
 	info_label.offset_top = 14
 	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	add_child(info_label)
+
+	var sanity_bg := ColorRect.new()
+	sanity_bg.color = Color(0.0, 0.0, 0.0, 0.55)
+	sanity_bg.anchor_left = 0.0
+	sanity_bg.anchor_top = 0.0
+	sanity_bg.anchor_right = 0.0
+	sanity_bg.anchor_bottom = 0.0
+	sanity_bg.offset_left = 18
+	sanity_bg.offset_top = 40
+	sanity_bg.offset_right = 18 + 210
+	sanity_bg.offset_bottom = 40 + 14
+	add_child(sanity_bg)
+	sanity_fill = ColorRect.new()
+	sanity_fill.color = Color(0.72, 0.78, 0.72)
+	sanity_fill.anchor_right = 0.0
+	sanity_fill.anchor_bottom = 0.0
+	sanity_fill.offset_left = 20
+	sanity_fill.offset_top = 42
+	sanity_fill.offset_right = 20 + 206
+	sanity_fill.offset_bottom = 42 + 10
+	add_child(sanity_fill)
+	sanity_tag = _make_label(12, Color(0.6, 0.6, 0.62))
+	sanity_tag.text = "CORDURA"
+	sanity_tag.anchor_left = 0.0
+	sanity_tag.anchor_top = 0.0
+	sanity_tag.anchor_right = 0.0
+	sanity_tag.anchor_bottom = 0.0
+	sanity_tag.offset_left = 20
+	sanity_tag.offset_top = 54
+	add_child(sanity_tag)
 
 	hint_label = _make_label(20, Color(0.85, 0.83, 0.75))
 	hint_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -219,10 +251,13 @@ func _process(delta: float) -> void:
 	crosshair.color.a = 0.35 if hint_label.text == "" else 0.75
 
 	if player != null and is_instance_valid(player):
-		info_label.text = "Voces %d/%d   Batería %d%%   Aliento %d%%" % [
+		info_label.text = "Voces %d/%d   Batería %d%%   Aliento %d%%   Cordura %d%%" % [
 			Game.notes_found, Game.TOTAL_NOTES,
-			int(player.battery), int(player.stamina)
+			int(player.battery), int(player.stamina), int(Game.sanity)
 		]
+		var frac: float = clampf(Game.sanity / 100.0, 0.0, 1.0)
+		sanity_fill.offset_right = sanity_fill.offset_left + 206.0 * frac
+		sanity_fill.color = Color(0.72, 0.78, 0.72).lerp(Color(0.75, 0.08, 0.08), 1.0 - frac)
 		if note_panel.visible and not player.reading_note:
 			note_panel.visible = false
 
