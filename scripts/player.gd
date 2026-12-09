@@ -271,6 +271,13 @@ func _update_interact() -> void:
 			Game.send_message("Bateria repuesta.", 2.5)
 			Game.set_hint("")
 			target.queue_free()
+	elif target.is_in_group("paper"):
+		Game.set_hint("E - Leer papel")
+		if interact_just:
+			var text: String = str(target.get_meta("paper_text"))
+			Game.send_message(text, 4.0)
+			Game.set_hint("")
+			target.queue_free()
 	elif target.is_in_group("candle"):
 		Game.set_hint("E - Tomar la vela")
 		if interact_just:

@@ -859,14 +859,32 @@ func _place_decor() -> void:
 		crate.add_child(mesh)
 		add_child(crate)
 
+	var paper_texts := [
+		"Se repite el mismo tachon en todas las paginas.",
+		"Aqui dibujaron un pasillo que no existe.",
+		"La letra es mia. No recuerdo escribir esto.",
+		"Falta la mitad del texto. Alguien lo arranco.",
+		"Una lista de nombres. El ultimo es el tuyo.",
+		"Manchas de cera. Alguien leyo esto con una vela.",
+	]
 	for top in _table_tops:
 		var papers := randi_range(1, 2)
 		for i in papers:
-			var paper := MeshInstance3D.new()
-			var paper_mesh := BoxMesh.new()
-			paper_mesh.size = Vector3(0.28, 0.012, 0.38)
-			paper.mesh = paper_mesh
-			paper.material_override = paper_mat
+			var paper := StaticBody3D.new()
+			paper.add_to_group("paper")
+			paper.set_meta("paper_text", paper_texts[randi() % paper_texts.size()])
 			paper.position = top + Vector3(randf_range(-0.4, 0.4), 0.02, randf_range(-0.2, 0.2))
 			paper.rotation.y = randf_range(0.0, TAU)
+			var pcol := CollisionShape3D.new()
+			var pshape := BoxShape3D.new()
+			pshape.size = Vector3(0.36, 0.1, 0.46)
+			pcol.shape = pshape
+			pcol.position = Vector3(0, 0.05, 0)
+			paper.add_child(pcol)
+			var mesh := MeshInstance3D.new()
+			var paper_mesh := BoxMesh.new()
+			paper_mesh.size = Vector3(0.28, 0.012, 0.38)
+			mesh.mesh = paper_mesh
+			mesh.material_override = paper_mat
+			paper.add_child(mesh)
 			add_child(paper)
