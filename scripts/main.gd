@@ -90,7 +90,7 @@ func _generate_maze() -> void:
 			if visited.has(nxt):
 				continue
 			visited[nxt] = true
-			_maze[nxt.y * 2 + 1][cur.x * 2 + 1 + d.x] = 0
+			_maze[cur.y * 2 + 1 + d.y][cur.x * 2 + 1 + d.x] = 0
 			_maze[nxt.y * 2 + 1][nxt.x * 2 + 1] = 0
 			stack.append(nxt)
 			moved = true
@@ -100,7 +100,7 @@ func _generate_maze() -> void:
 	for i in MAZE_W * 2:
 		var wx := rng.randi_range(1, size_w - 2)
 		var wy := rng.randi_range(1, size_h - 2)
-		if _maze[wy][wx] == 1:
+		if _maze[wy][wx] == 1 and (wx % 2 == 0) != (wy % 2 == 0):
 			_maze[wy][wx] = 0
 	for y in size_h:
 		for x in size_w:
@@ -180,10 +180,16 @@ func _place_lamps() -> void:
 	bulb_mat.emission_energy_multiplier = 2.2
 	bulb_mat.albedo_color = Color(0.3, 0.28, 0.22)
 	var lamp_script := preload("res://scripts/flicker_light.gd")
-	var placed := 0
+	var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	var candidates: Array[Vector2i] = []
 	for cell in open_cells:
-		if (cell.x + cell.y) % 4 != 0 or randf() > 0.85:
-			continue
+		if (cell.x + cell.y) % 4 == 0 and randf() <= 0.85:
+			candidates.append(cell)
+	var cap := 11 if compat else 24
+	while candidates.size() > cap:
+		candidates.remove_at(randi() % candidates.size())
+	var placed := 0
+	for cell in candidates:
 		placed += 1
 		var lamp: OmniLight3D = lamp_script.new()
 		lamp.omni_range = 6.5
