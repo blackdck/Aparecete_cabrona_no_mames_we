@@ -13,7 +13,7 @@ var main: Node3D
 var body: Node3D
 var eyes_mat: StandardMaterial3D
 
-var _timer := 8.0
+var _timer := 5.0
 var _seen_time := 0.0
 var _unseen_time := 0.0
 var _hunt_speed := 2.35
@@ -56,6 +56,14 @@ func _build_body() -> void:
 	head.position = Vector3(0, 2.05, 0)
 	body.add_child(head)
 
+	var aura := OmniLight3D.new()
+	aura.light_color = Color(0.8, 0.06, 0.06)
+	aura.light_energy = 0.55
+	aura.omni_range = 2.6
+	aura.omni_attenuation = 2.0
+	aura.position = Vector3(0, 1.9, 0)
+	body.add_child(aura)
+
 	eyes_mat = StandardMaterial3D.new()
 	eyes_mat.emission_enabled = true
 	eyes_mat.emission = Color(0.85, 0.05, 0.05)
@@ -78,7 +86,7 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.DORMANT:
 			_timer -= delta
-			if _timer <= 0.0 and (Game.sanity < 80.0 or _timer < -20.0):
+			if _timer <= 0.0 and (Game.sanity < 85.0 or _timer < -8.0):
 				_appear()
 		State.LURKING:
 			_process_lurking(delta)
@@ -90,17 +98,21 @@ func _physics_process(delta: float) -> void:
 
 func _appear() -> void:
 	var candidates: Array[Vector3] = []
+	var fallback: Array[Vector3] = []
 	var cam_pos: Vector3 = player.camera.global_position
 	var fwd: Vector3 = -player.camera.global_transform.basis.z
 	for cell in main.open_cells:
 		var pos: Vector3 = main.cell_to_world(cell)
 		var flat_dist := Vector2(pos.x - global_position.x, pos.z - global_position.z).length()
 		var dist := cam_pos.distance_to(pos)
-		if dist < 4.5 or dist > 11.0 or flat_dist < 2.0:
+		if dist < 4.0 or dist > 11.0 or flat_dist < 2.0:
 			continue
 		var dir := (pos - cam_pos).normalized()
-		if fwd.dot(dir) < 0.45:
+		fallback.append(pos)
+		if fwd.dot(dir) < 0.55:
 			candidates.append(pos)
+	if candidates.is_empty() and not fallback.is_empty():
+		candidates = fallback
 	if candidates.is_empty():
 		_timer = 3.0
 		return

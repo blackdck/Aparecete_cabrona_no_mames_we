@@ -12,6 +12,7 @@ var player: CharacterBody3D
 var entity: Node3D
 var hud: CanvasLayer
 var exit_door: MeshInstance3D
+var exit_cell := Vector2i(1, 1)
 var exit_mat: StandardMaterial3D
 var _ambient_whisper: AudioStreamPlayer
 var _event_timer := 18.0
@@ -32,6 +33,7 @@ func _ready() -> void:
 	_build_environment()
 	_generate_maze()
 	_build_geometry()
+	_pick_exit_cell()
 	_place_lamps()
 	_place_pickups()
 	_place_exit()
@@ -257,7 +259,7 @@ func _place_pickups() -> void:
 	var dist := _bfs_distances(start)
 	var sorted_cells: Array[Vector2i] = []
 	for cell in open_cells:
-		if dist.has(cell) and cell != start:
+		if dist.has(cell) and cell != start and cell != exit_cell:
 			sorted_cells.append(cell)
 	sorted_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return dist[a] > dist[b])
@@ -300,7 +302,7 @@ func _place_pickups() -> void:
 	for cell in battery_cells:
 		if placed_batteries >= 3:
 			break
-		if dist.get(cell, 999) < 3:
+		if dist.get(cell, 999) < 3 or cell == exit_cell:
 			continue
 		placed_batteries += 1
 		var battery := StaticBody3D.new()
@@ -323,35 +325,81 @@ func _place_pickups() -> void:
 		add_child(battery)
 
 
-func _place_exit() -> void:
-	var far_cell := Vector2i(1, 1)
-	var dist := _bfs_distances(far_cell)
-	var best := far_cell
+func _pick_exit_cell() -> void:
+	var start := Vector2i(1, 1)
+	var dist := _bfs_distances(start)
+	var best := start
 	for cell in open_cells:
 		if dist.get(cell, 0) > dist.get(best, 0):
 			best = cell
-	var pos := cell_to_world(best)
+	exit_cell = best
+
+
+func _place_exit() -> void:
+	var pos_center := cell_to_world(exit_cell)
+	var gx := exit_cell.x
+	var gy := exit_cell.y
+	var dir := Vector3.ZERO
+	if gy > 0 and _maze[gy - 1][gx] == 1:
+		dir = Vector3(0, 0, -1)
+	elif gy < _maze.size() - 1 and _maze[gy + 1][gx] == 1:
+		dir = Vector3(0, 0, 1)
+	elif gx > 0 and _maze[gy][gx - 1] == 1:
+		dir = Vector3(-1, 0, 0)
+	elif gx < _maze[gy].size() - 1 and _maze[gy][gx + 1] == 1:
+		dir = Vector3(1, 0, 0)
+	else:
+		dir = Vector3(0, 0, -1)
+	var yaw := 0.0
+	var offset := Vector3.ZERO
+	if dir.z != 0.0:
+		yaw = 0.0 if dir.z < 0.0 else PI
+		offset = Vector3(0, 0, dir.z * (UNIT * 0.5 - 0.1))
+	else:
+		yaw = PI / 2
+		offset = Vector3(dir.x * (UNIT * 0.5 - 0.1), 0, 0)
+	var door_root := Node3D.new()
+	door_root.position = pos_center + offset
+	door_root.rotation.y = yaw
 	exit_mat = StandardMaterial3D.new()
 	exit_mat.albedo_color = Color(0.35, 0.02, 0.02)
 	exit_mat.emission_enabled = true
 	exit_mat.emission = Color(0.8, 0.05, 0.05)
 	exit_mat.emission_energy_multiplier = 0.25
+	var frame_mat := StandardMaterial3D.new()
+	frame_mat.albedo_color = Color(0.12, 0.06, 0.05)
+	frame_mat.roughness = 0.95
 	exit_door = MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(1.3, 2.5, 0.16)
 	exit_door.mesh = box
 	exit_door.material_override = exit_mat
-	exit_door.position = pos + Vector3(0, 1.25, 0)
+	exit_door.position = Vector3(0, 1.25, 0)
+	door_root.add_child(exit_door)
+	for side in [-1.0, 1.0]:
+		var post := MeshInstance3D.new()
+		var post_mesh := BoxMesh.new()
+		post_mesh.size = Vector3(0.14, 2.6, 0.22)
+		post.mesh = post_mesh
+		post.material_override = frame_mat
+		post.position = Vector3(side * 0.72, 1.3, 0)
+		door_root.add_child(post)
+	var lintel := MeshInstance3D.new()
+	var lintel_mesh := BoxMesh.new()
+	lintel_mesh.size = Vector3(1.58, 0.14, 0.22)
+	lintel.mesh = lintel_mesh
+	lintel.material_override = frame_mat
+	lintel.position = Vector3(0, 2.56, 0)
+	door_root.add_child(lintel)
 	var body := StaticBody3D.new()
 	body.add_to_group("exit")
-	body.position = exit_door.position
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.3, 2.5, 0.16)
 	col.shape = shape
 	body.add_child(col)
-	add_child(body)
-	add_child(exit_door)
+	door_root.add_child(body)
+	add_child(door_root)
 
 
 func _spawn_player_and_entity() -> void:
