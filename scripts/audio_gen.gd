@@ -107,3 +107,103 @@ static func sting() -> AudioStreamWAV:
 		var tremble := 1.0 + 0.3 * sin(TAU * 21.0 * t)
 		s[i] = v * env * tremble * 0.8
 	return wav_from_samples(s, false)
+
+
+static func screech() -> AudioStreamWAV:
+	var duration := 1.7
+	var n := int(duration * SAMPLE_RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var p1 := 0.0
+	var p2 := 0.0
+	for i in n:
+		var t := float(i) / SAMPLE_RATE
+		var sweep := 620.0 * exp(-t * 1.6) + 210.0
+		sweep *= 1.0 + 0.05 * sin(TAU * 11.0 * t)
+		p1 += TAU * sweep / SAMPLE_RATE
+		p2 += TAU * sweep * 1.53 / SAMPLE_RATE
+		var saw := fposmod(p1 / TAU, 1.0) * 2.0 - 1.0
+		var v := sin(p1) * 0.45 + saw * 0.35 + sin(p2) * 0.2
+		v += rng.randf_range(-1.0, 1.0) * 0.12
+		var env: float = minf(t / 0.03, 1.0) * exp(-t * 2.1)
+		s[i] = v * env * 0.85
+	return wav_from_samples(s, false)
+
+
+static func creak() -> AudioStreamWAV:
+	var duration := 2.8
+	var n := int(duration * SAMPLE_RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 61
+	var phase := 0.0
+	var freq := 110.0
+	var amp := 0.0
+	var next_event := 0.1
+	var event_end := 0.0
+	for i in n:
+		var t := float(i) / SAMPLE_RATE
+		if t >= next_event:
+			freq = rng.randf_range(70.0, 170.0)
+			amp = rng.randf_range(0.5, 1.0)
+			event_end = t + rng.randf_range(0.15, 0.5)
+			next_event = event_end + rng.randf_range(0.1, 0.6)
+		if t < event_end:
+			freq += rng.randf_range(-8.0, 10.0)
+			freq = clampf(freq, 55.0, 220.0)
+			phase += TAU * freq / SAMPLE_RATE
+			var saw := fposmod(phase / TAU, 1.0) * 2.0 - 1.0
+			var jitter := 0.75 + 0.25 * sin(phase * 3.7)
+			s[i] = (saw * 0.6 + sin(phase) * 0.4) * amp * jitter * 0.8
+	return wav_from_samples(s, false)
+
+
+static func knock() -> AudioStreamWAV:
+	var duration := 2.2
+	var n := int(duration * SAMPLE_RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 83
+	var times: Array = []
+	var t0 := 0.05
+	for i in 3:
+		times.append(t0)
+		t0 += rng.randf_range(0.35, 0.8)
+	for tk in times:
+		var start := int(float(tk) * SAMPLE_RATE)
+		var kn := int(0.25 * SAMPLE_RATE)
+		var kf := rng.randf_range(56.0, 75.0)
+		for j in kn:
+			var idx := start + j
+			if idx >= n:
+				break
+			var t := float(j) / SAMPLE_RATE
+			var thump := sin(TAU * kf * t) * exp(-t * 22.0)
+			var click := rng.randf_range(-1.0, 1.0) * exp(-t * 90.0) * 0.5
+			s[idx] = clampf(s[idx] + thump * 0.9 + click, -1.0, 1.0)
+	return wav_from_samples(s, false)
+
+
+static func breath() -> AudioStreamWAV:
+	var duration := 4.0
+	var n := int(duration * SAMPLE_RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 97
+	var prev := 0.0
+	for i in n:
+		var t := float(i) / SAMPLE_RATE
+		var cycle := fposmod(t, 2.4) / 2.4
+		var gate: float = pow(sin(PI * cycle), 1.5)
+		if cycle > 0.5:
+			gate *= 0.55
+		var white := rng.randf_range(-1.0, 1.0)
+		prev = prev * 0.92 + white * 0.08
+		var growl := sin(TAU * 52.0 * t) * 0.18
+		s[i] = (prev * 2.2 + growl) * gate * 0.8
+	return wav_from_samples(s, true)

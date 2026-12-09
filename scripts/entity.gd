@@ -5,7 +5,7 @@ extends Node3D
 enum State { DORMANT, LURKING, FROZEN, HUNTING }
 
 const SEE_DOT := 0.72
-const MAX_SEEN_TIME := 2.6
+const MAX_SEEN_TIME := 3.4
 
 var state: int = State.DORMANT
 var player: CharacterBody3D
@@ -21,6 +21,8 @@ var _sting_player: AudioStreamPlayer
 var _head: MeshInstance3D
 var _anim_t := 0.0
 var _twitch_t := 1.2
+var _breath_player: AudioStreamPlayer3D
+var _screech_player: AudioStreamPlayer3D
 
 
 func _ready() -> void:
@@ -30,6 +32,17 @@ func _ready() -> void:
 	_sting_player.stream = AudioGen.sting()
 	_sting_player.volume_db = -6.0
 	add_child(_sting_player)
+	_screech_player = AudioStreamPlayer3D.new()
+	_screech_player.stream = AudioGen.screech()
+	_screech_player.unit_size = 9.0
+	_screech_player.max_distance = 36.0
+	add_child(_screech_player)
+	_breath_player = AudioStreamPlayer3D.new()
+	_breath_player.stream = AudioGen.breath()
+	_breath_player.unit_size = 5.0
+	_breath_player.max_distance = 24.0
+	_breath_player.volume_db = -7.0
+	add_child(_breath_player)
 
 
 func _build_body() -> void:
@@ -173,12 +186,16 @@ func _appear() -> void:
 	global_position = chosen
 	visible = true
 	state = State.LURKING
-	_timer = randf_range(9.0, 15.0)
+	_timer = randf_range(13.0, 19.0)
 	_seen_time = 0.0
 	_unseen_time = 0.0
+	_screech_player.pitch_scale = randf_range(0.9, 1.1)
+	_screech_player.play()
+	_breath_player.play()
 	main.flicker_lights()
 	main.whisper_burst()
 	Game.add_sanity(-3.0)
+	Game.send_message("Algo se materializo cerca.", 3.5)
 
 
 func _process_lurking(delta: float) -> void:
@@ -268,6 +285,7 @@ func _face_player() -> void:
 
 func _vanish(penalty: float) -> void:
 	visible = false
+	_breath_player.stop()
 	state = State.DORMANT
 	_timer = randf_range(11.0, 24.0)
 	eyes_mat.emission_energy_multiplier = 4.0
@@ -281,5 +299,6 @@ func _vanish(penalty: float) -> void:
 
 func _caught() -> void:
 	_face_player()
+	_breath_player.stop()
 	_sting_player.play()
 	Game.end_game(false, "Te alcanzo. Siempre te alcanza donde no miras.")

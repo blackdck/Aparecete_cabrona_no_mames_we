@@ -15,7 +15,10 @@ var exit_door: MeshInstance3D
 var exit_cell := Vector2i(1, 1)
 var exit_mat: StandardMaterial3D
 var _ambient_whisper: AudioStreamPlayer
-var _event_timer := 18.0
+var _event_timer := 10.0
+var _snd_creak: AudioStream
+var _snd_knock: AudioStream
+var _snd_breath: AudioStream
 var _maze: Array = []
 var _half_w := 0.0
 var _half_h := 0.0
@@ -43,6 +46,9 @@ func _ready() -> void:
 	_ambient_whisper.stream = AudioGen.whispers(11.0)
 	_ambient_whisper.volume_db = -38.0
 	add_child(_ambient_whisper)
+	_snd_creak = AudioGen.creak()
+	_snd_knock = AudioGen.knock()
+	_snd_breath = AudioGen.breath()
 	var drone := AudioStreamPlayer.new()
 	drone.stream = AudioGen.drone(9.0)
 	drone.volume_db = -14.0
@@ -128,15 +134,33 @@ func cell_to_world(cell: Vector2i) -> Vector3:
 
 
 func _build_geometry() -> void:
+	var wall_tex: Dictionary = TextureGen.wall()
 	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = Color(0.11, 0.11, 0.14)
+	wall_mat.albedo_color = Color(0.5, 0.5, 0.55)
+	wall_mat.albedo_texture = wall_tex["albedo"]
+	wall_mat.normal_enabled = true
+	wall_mat.normal_texture = wall_tex["normal"]
+	wall_mat.normal_scale = 1.1
 	wall_mat.roughness = 0.92
+	wall_mat.uv1_triplanar = true
+	var floor_tex: Dictionary = TextureGen.floor_wood()
 	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_color = Color(0.07, 0.07, 0.09)
-	floor_mat.roughness = 0.85
+	floor_mat.albedo_color = Color(0.45, 0.42, 0.4)
+	floor_mat.albedo_texture = floor_tex["albedo"]
+	floor_mat.normal_enabled = true
+	floor_mat.normal_texture = floor_tex["normal"]
+	floor_mat.normal_scale = 0.9
+	floor_mat.roughness = 0.8
+	floor_mat.uv1_triplanar = true
+	var ceil_tex: Dictionary = TextureGen.ceiling()
 	var ceil_mat := StandardMaterial3D.new()
-	ceil_mat.albedo_color = Color(0.05, 0.05, 0.07)
+	ceil_mat.albedo_color = Color(0.42, 0.42, 0.45)
+	ceil_mat.albedo_texture = ceil_tex["albedo"]
+	ceil_mat.normal_enabled = true
+	ceil_mat.normal_texture = ceil_tex["normal"]
+	ceil_mat.normal_scale = 0.7
 	ceil_mat.roughness = 1.0
+	ceil_mat.uv1_triplanar = true
 
 	var total_w := (maze_w * 2 + 1) * UNIT
 	var total_h := (maze_h * 2 + 1) * UNIT
@@ -245,15 +269,19 @@ func _bfs_distances(start: Vector2i) -> Dictionary:
 
 func _place_pickups() -> void:
 	var note_mat := StandardMaterial3D.new()
-	note_mat.albedo_color = Color(0.92, 0.9, 0.82)
+	note_mat.albedo_color = Color(0.95, 0.93, 0.85)
+	note_mat.albedo_texture = TextureGen.paper()
 	note_mat.emission_enabled = true
 	note_mat.emission = Color(0.9, 0.88, 0.8)
-	note_mat.emission_energy_multiplier = 0.35
+	note_mat.emission_energy_multiplier = 0.22
 	var battery_mat := StandardMaterial3D.new()
-	battery_mat.albedo_color = Color(0.15, 0.5, 0.2)
+	battery_mat.albedo_color = Color(1.0, 1.0, 1.0)
+	battery_mat.albedo_texture = TextureGen.battery_skin()
+	battery_mat.metallic = 0.6
+	battery_mat.roughness = 0.45
 	battery_mat.emission_enabled = true
 	battery_mat.emission = Color(0.1, 0.9, 0.2)
-	battery_mat.emission_energy_multiplier = 0.9
+	battery_mat.emission_energy_multiplier = 0.35
 
 	var start := Vector2i(1, 1)
 	var dist := _bfs_distances(start)
@@ -361,13 +389,24 @@ func _place_exit() -> void:
 	var door_root := Node3D.new()
 	door_root.position = pos_center + offset
 	door_root.rotation.y = yaw
+	var door_tex: Dictionary = TextureGen.door()
 	exit_mat = StandardMaterial3D.new()
-	exit_mat.albedo_color = Color(0.35, 0.02, 0.02)
+	exit_mat.albedo_color = Color(0.85, 0.5, 0.5)
+	exit_mat.albedo_texture = door_tex["albedo"]
+	exit_mat.normal_enabled = true
+	exit_mat.normal_texture = door_tex["normal"]
+	exit_mat.normal_scale = 1.2
+	exit_mat.roughness = 0.7
 	exit_mat.emission_enabled = true
 	exit_mat.emission = Color(0.8, 0.05, 0.05)
 	exit_mat.emission_energy_multiplier = 0.25
+	var wood_tex: Dictionary = TextureGen.wood_dark()
 	var frame_mat := StandardMaterial3D.new()
-	frame_mat.albedo_color = Color(0.12, 0.06, 0.05)
+	frame_mat.albedo_color = Color(0.9, 0.9, 0.9)
+	frame_mat.albedo_texture = wood_tex["albedo"]
+	frame_mat.normal_enabled = true
+	frame_mat.normal_texture = wood_tex["normal"]
+	frame_mat.normal_scale = 1.0
 	frame_mat.roughness = 0.95
 	exit_door = MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -442,7 +481,7 @@ func _process(delta: float) -> void:
 
 
 func _ambient_event() -> void:
-	var roll := randi() % 3
+	var roll := randi() % 6
 	match roll:
 		0:
 			flicker_lights()
@@ -451,6 +490,43 @@ func _ambient_event() -> void:
 			whisper_burst()
 		2:
 			Game.send_message("Algo se movio al fondo del pasillo.", 3.5)
+		3:
+			_play_at(_snd_creak, _random_open_pos(), randf_range(-14.0, -6.0), randf_range(0.85, 1.2))
+		4:
+			_play_at(_snd_knock, _random_open_pos(), randf_range(-10.0, -4.0), randf_range(0.8, 1.15))
+		5:
+			var pos := _random_open_pos(4.0, 9.0)
+			_play_at(_snd_breath, pos, randf_range(-12.0, -6.0), randf_range(0.8, 1.1))
+			Game.send_message("Algo respira ahi cerca.", 3.5)
+	_event_timer = randf_range(14.0, 30.0)
+
+
+func _random_open_pos(min_d := 0.0, max_d := 999.0) -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	for i in 12:
+		var cell: Vector2i = open_cells[randi() % open_cells.size()]
+		var pos := cell_to_world(cell) + Vector3(0, 1.4, 0)
+		if cam == null:
+			return pos
+		var d := cam.global_position.distance_to(pos)
+		if d >= min_d and d <= max_d:
+			return pos
+	return cell_to_world(open_cells[randi() % open_cells.size()]) + Vector3(0, 1.4, 0)
+
+
+func _play_at(stream: AudioStream, pos: Vector3, volume_db: float, pitch: float) -> void:
+	if stream == null:
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	p.unit_size = 7.0
+	p.max_distance = 34.0
+	add_child(p)
+	p.position = pos
+	p.finished.connect(p.queue_free)
+	p.play()
 
 
 func flicker_lights() -> void:

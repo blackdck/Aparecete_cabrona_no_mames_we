@@ -80,7 +80,7 @@ static func corpse(seed_val: int, size: int = 256) -> Dictionary:
 
 	img.generate_mipmaps()
 	var albedo_tex := ImageTexture.create_from_image(img)
-	var normal_tex := _normal_from_height(height, size)
+	var normal_tex := normal_from_height(height, size)
 	return {"albedo": albedo_tex, "normal": normal_tex}
 
 
@@ -134,7 +134,7 @@ static func _stamp(mask: PackedFloat32Array, size: int, p: Vector2, thick: float
 				mask[idx] = val
 
 
-static func _normal_from_height(height: PackedFloat32Array, size: int, strength: float = 2.6) -> ImageTexture:
+static func normal_from_height(height: PackedFloat32Array, size: int, strength: float = 2.6) -> ImageTexture:
 	var img: Image = Image.create_empty(size, size, false, Image.FORMAT_RGB8)
 	for y in range(size):
 		for x in range(size):
