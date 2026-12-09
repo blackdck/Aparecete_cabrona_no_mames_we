@@ -22,8 +22,9 @@ var _half_h := 0.0
 
 func _ready() -> void:
 	Game.reset()
-	var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
-	if compat:
+	var method := RenderingServer.get_current_rendering_method()
+	var budget := method == "gl_compatibility" or method == "mobile"
+	if budget:
 		Engine.max_fps = 30
 		maze_w = 6
 		maze_h = 6
@@ -186,12 +187,13 @@ func _place_lamps() -> void:
 	bulb_mat.emission_energy_multiplier = 2.2
 	bulb_mat.albedo_color = Color(0.3, 0.28, 0.22)
 	var lamp_script := preload("res://scripts/flicker_light.gd")
-	var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	var method := RenderingServer.get_current_rendering_method()
+	var budget := method == "gl_compatibility" or method == "mobile"
 	var candidates: Array[Vector2i] = []
 	for cell in open_cells:
 		if (cell.x + cell.y) % 4 == 0 and randf() <= 0.85:
 			candidates.append(cell)
-	var cap := 11 if compat else 24
+	var cap := 11 if budget else 24
 	while candidates.size() > cap:
 		candidates.remove_at(randi() % candidates.size())
 	var placed := 0
