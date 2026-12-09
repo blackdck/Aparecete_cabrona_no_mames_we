@@ -165,7 +165,7 @@ func _input(event: InputEvent) -> void:
 		elif event.index == look_index:
 			var d: Vector2 = event.position - look_last
 			look_last = event.position
-			player.apply_look(-d.x * LOOK_SENS, -d.y * LOOK_SENS)
+			player.apply_look(-d.x * LOOK_SENS, d.y * LOOK_SENS)
 
 
 func _process(_delta: float) -> void:

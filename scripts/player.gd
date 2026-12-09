@@ -34,6 +34,8 @@ var exit_door: Node3D
 
 
 func _ready() -> void:
+	if not DisplayServer.is_touchscreen_available():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.34
@@ -104,6 +106,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera.rotation.x = _pitch
 	elif event.is_action_pressed("flashlight"):
 		toggle_flashlight()
+	elif event.is_action_pressed("pause") and not DisplayServer.is_touchscreen_available():
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		else:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func toggle_flashlight() -> void:

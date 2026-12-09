@@ -45,6 +45,7 @@ func _ready() -> void:
 func _build_environment() -> void:
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
+	var volumetric_ok := RenderingServer.get_current_rendering_method() == "forward_plus"
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.004, 0.004, 0.008)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -54,7 +55,7 @@ func _build_environment() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.03, 0.03, 0.05)
 	env.fog_density = 0.035
-	env.volumetric_fog_enabled = true
+	env.volumetric_fog_enabled = volumetric_ok
 	env.volumetric_fog_density = 0.028
 	env.volumetric_fog_albedo = Color(0.32, 0.34, 0.42)
 	env.volumetric_fog_length = 26.0
