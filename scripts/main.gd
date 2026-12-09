@@ -361,6 +361,10 @@ func _build_hud() -> void:
 	add_child(hud)
 	hud.player = player
 	hud.main = self
+	var touch_script := preload("res://scripts/touch_controls.gd")
+	var touch: CanvasLayer = touch_script.new()
+	add_child(touch)
+	touch.player = player
 
 
 func _process(delta: float) -> void:

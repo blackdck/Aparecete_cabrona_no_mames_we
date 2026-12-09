@@ -19,6 +19,7 @@ buses/default_bus_layout=""
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/handheld/orientation=4
 
 [autoload]
 
@@ -26,4 +27,7 @@ Game="*res://scripts/game_manager.gd"
 
 [rendering]
 
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.01, 0.01, 0.015, 1)

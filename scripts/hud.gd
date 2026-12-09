@@ -222,6 +222,10 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Game.ended and event is InputEventMouseButton and event.pressed:
+	if not Game.ended:
+		return
+	var tapped: bool = event is InputEventMouseButton and event.pressed
+	tapped = tapped or (event is InputEventScreenTouch and event.pressed)
+	if tapped:
 		Game.reset()
 		get_tree().reload_current_scene()

@@ -18,6 +18,9 @@ var stamina := 100.0
 var sanity_in_lamp_light := false
 var reading_note := false
 var disturb_time := 0.0
+var touch_move := Vector2.ZERO
+var touch_sprint := false
+var _touch_interact_requests := 0
 
 var _pitch := 0.0
 var _bob_time := 0.0
@@ -100,10 +103,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pitch = clampf(_pitch - event.relative.y * MOUSE_SENSITIVITY, -1.4, 1.4)
 		camera.rotation.x = _pitch
 	elif event.is_action_pressed("flashlight"):
-		if battery > 0.0:
-			flashlight_on = not flashlight_on
-		else:
-			flashlight_on = false
+		toggle_flashlight()
+
+
+func toggle_flashlight() -> void:
+	if battery > 0.0:
+		flashlight_on = not flashlight_on
+	else:
+		flashlight_on = false
+
+
+func request_interact() -> void:
+	_touch_interact_requests += 1
+
+
+func apply_look(delta_x: float, delta_y: float) -> void:
+	if Game.ended:
+		return
+	rotate_y(delta_x)
+	_pitch = clampf(_pitch - delta_y, -1.4, 1.4)
+	camera.rotation.x = _pitch
 
 
 func _physics_process(delta: float) -> void:
@@ -120,8 +139,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_movement(delta: float) -> void:
-	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var sprinting := Input.is_action_pressed("sprint") and stamina > 1.0 and input_dir.length() > 0.1
+	var input_dir := touch_move if touch_move.length() > 0.06 else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var sprinting := (Input.is_action_pressed("sprint") or touch_sprint) and stamina > 1.0 and input_dir.length() > 0.1
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	var wish := (transform.basis * Vector3(input_dir.x, 0, input_dir.y))
 	if wish.length() > 0.01:
@@ -154,7 +173,7 @@ func _update_steps(delta: float) -> void:
 
 
 func _update_stamina(delta: float) -> void:
-	var sprinting := Input.is_action_pressed("sprint") and Vector2(velocity.x, velocity.z).length() > 3.4
+	var sprinting := (Input.is_action_pressed("sprint") or touch_sprint) and Vector2(velocity.x, velocity.z).length() > 3.4
 	if sprinting:
 		stamina = maxf(0.0, stamina - 22.0 * delta)
 	else:
@@ -210,9 +229,11 @@ func _update_audio_mix(delta: float) -> void:
 
 
 func _update_interact() -> void:
+	var interact_just := Input.is_action_just_pressed("interact") or _touch_interact_requests > 0
+	_touch_interact_requests = 0
 	if reading_note:
 		Game.set_hint("E - Cerrar")
-		if Input.is_action_just_pressed("interact"):
+		if interact_just:
 			reading_note = false
 			Game.set_hint("")
 		return
@@ -232,11 +253,11 @@ func _update_interact() -> void:
 
 	if target.is_in_group("note"):
 		Game.set_hint("E - Leer nota")
-		if Input.is_action_just_pressed("interact"):
+		if interact_just:
 			_pick_note(target)
 	elif target.is_in_group("battery"):
 		Game.set_hint("E - Coger bateria")
-		if Input.is_action_just_pressed("interact"):
+		if interact_just:
 			battery = minf(100.0, battery + 45.0)
 			Game.send_message("Bateria repuesta.", 2.5)
 			Game.set_hint("")
@@ -244,7 +265,7 @@ func _update_interact() -> void:
 	elif target.is_in_group("exit"):
 		if Game.notes_left() <= 0:
 			Game.set_hint("E - Abrir la puerta")
-			if Input.is_action_just_pressed("interact"):
+			if interact_just:
 				Game.end_game(true, "Saliste. Pero la casa salio contigo.")
 		else:
 			Game.set_hint("Sellada. Faltan %d voces." % Game.notes_left())

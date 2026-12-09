@@ -35,6 +35,22 @@ para abrir la puerta roja... si tu mente aguanta.
 - **E** — interactuar / cerrar nota
 - **Esc** — liberar el ratón
 
+## En móvil 📱
+
+Godot 4 tiene editor para Android, así que el proyecto se puede abrir directo en el celular:
+
+1. Instala **Godot Editor** desde Play Store (o el APK de [godotengine.org](https://godotengine.org/download/android/)).
+2. Copia el proyecto al teléfono (o clónalo con una app de Git).
+3. En Godot Android: **Import** → selecciona la carpeta del proyecto → **Play**.
+
+El proyecto detecta pantalla táctil y activa **controles táctiles** automáticamente:
+
+- **Lado izquierdo**: joystick virtual para moverte (arrastre dinámico).
+- **Lado derecho**: arrastra para mirar.
+- **Botones**: `E` interactuar · `L` linterna · `>>` alternar correr.
+
+En Android el renderer cambia automáticamente a **Mobile** (configurado en `project.godot`), y la orientación queda fija en horizontal.
+
 ## Estructura
 
 ```
@@ -50,6 +66,7 @@ eco/
     ├── entity.gd            # La Figura: LURKING → FROZEN → HUNTING
     ├── hud.gd               # Viñeta de cordura (shader), notas, pantallas
     ├── flicker_light.gd     # Lámparas con parpadeo orgánico
+    ├── touch_controls.gd    # Joystick y botones táctiles (móvil)
     └── audio_gen.gd         # Síntesis WAV en runtime (dron, susurros, latido)
 ```
 
