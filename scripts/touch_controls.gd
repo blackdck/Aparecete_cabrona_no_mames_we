@@ -2,8 +2,8 @@ extends CanvasLayer
 ## Controles táctiles para móvil: joystick virtual (izquierda),
 ## mirar arrastrando (derecha) y botones de interacción.
 
-const JOY_RADIUS := 110.0
-const KNOB_RADIUS := 38.0
+const JOY_RADIUS := 130.0
+const KNOB_RADIUS := 46.0
 const LOOK_SENS := 0.005
 const MOVE_AREA_RATIO := 0.45
 
@@ -71,39 +71,39 @@ func _make_button(text: String, size_px: int, font_size: int) -> Button:
 
 
 func _build_buttons() -> void:
-	btn_interact = _make_button("E", 92, 34)
+	btn_interact = _make_button("E", 128, 46)
 	btn_interact.anchor_left = 1.0
 	btn_interact.anchor_right = 1.0
 	btn_interact.anchor_top = 1.0
 	btn_interact.anchor_bottom = 1.0
-	btn_interact.offset_left = -250
-	btn_interact.offset_right = -158
-	btn_interact.offset_top = -160
-	btn_interact.offset_bottom = -68
+	btn_interact.offset_left = -152
+	btn_interact.offset_right = -24
+	btn_interact.offset_top = -152
+	btn_interact.offset_bottom = -24
 	btn_interact.pressed.connect(_on_interact)
 	add_child(btn_interact)
 
-	btn_light = _make_button("L", 76, 28)
+	btn_light = _make_button("L", 112, 38)
 	btn_light.anchor_left = 1.0
 	btn_light.anchor_right = 1.0
 	btn_light.anchor_top = 1.0
 	btn_light.anchor_bottom = 1.0
-	btn_light.offset_left = -120
-	btn_light.offset_right = -44
-	btn_light.offset_top = -250
-	btn_light.offset_bottom = -174
+	btn_light.offset_left = -152
+	btn_light.offset_right = -40
+	btn_light.offset_top = -296
+	btn_light.offset_bottom = -184
 	btn_light.pressed.connect(_on_flashlight)
 	add_child(btn_light)
 
-	btn_sprint = _make_button(">>", 76, 24)
+	btn_sprint = _make_button(">>", 112, 34)
 	btn_sprint.anchor_left = 1.0
 	btn_sprint.anchor_right = 1.0
 	btn_sprint.anchor_top = 1.0
 	btn_sprint.anchor_bottom = 1.0
-	btn_sprint.offset_left = -220
-	btn_sprint.offset_right = -144
-	btn_sprint.offset_top = -290
-	btn_sprint.offset_bottom = -214
+	btn_sprint.offset_left = -304
+	btn_sprint.offset_right = -192
+	btn_sprint.offset_top = -168
+	btn_sprint.offset_bottom = -56
 	btn_sprint.pressed.connect(_on_sprint)
 	add_child(btn_sprint)
 

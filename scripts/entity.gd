@@ -5,7 +5,7 @@ extends Node3D
 enum State { DORMANT, LURKING, FROZEN, HUNTING }
 
 const SEE_DOT := 0.72
-const MAX_SEEN_TIME := 3.4
+const MAX_SEEN_TIME := 3.0
 
 var state: int = State.DORMANT
 var player: CharacterBody3D
@@ -129,7 +129,7 @@ func _skin_material(seed_val: int, tint: Color) -> StandardMaterial3D:
 
 func _on_notes_changed(count: int) -> void:
 	_rage = count
-	_hunt_speed = 2.35 + 0.18 * float(_rage)
+	_hunt_speed = 2.5 + 0.26 * float(_rage)
 	if count >= Game.TOTAL_NOTES and not _endless:
 		_endless = true
 		_start_final_hunt()
@@ -156,7 +156,7 @@ func _spawn_hunt() -> void:
 		var pos: Vector3 = main.cell_to_world(cell)
 		pos.y = 0.0
 		var dist := cam_pos.distance_to(pos)
-		if dist < 7.0 or dist > 16.0:
+		if dist < 6.0 or dist > 13.0:
 			continue
 		var dir := (pos - cam_pos).normalized()
 		fallback.append(pos)
@@ -281,10 +281,13 @@ func _process_frozen(delta: float) -> void:
 	if _player_sees_me():
 		_unseen_time = 0.0
 		_seen_time += delta
-		Game.add_sanity(-9.0 * delta)
+		Game.add_sanity(-11.0 * delta)
 		eyes_mat.emission_energy_multiplier = 4.0 + 6.0 * (_seen_time / MAX_SEEN_TIME)
 	else:
 		_unseen_time += delta
+		if _endless:
+			var creep := global_position.direction_to(player.global_position) * 0.4 * delta
+			global_position += creep
 		if _unseen_time > 0.7:
 			state = State.LURKING
 			eyes_mat.emission_energy_multiplier = 4.0
@@ -305,7 +308,7 @@ func _process_hunting(delta: float) -> void:
 		if dir.length() > 0.1:
 			global_position += dir.normalized() * _hunt_speed * delta
 		var d := global_position.distance_to(player.global_position)
-		if d < 1.2:
+		if d < 1.4:
 			_caught()
 			return
 	if _timer <= 0.0 and not _endless:
@@ -343,7 +346,7 @@ func _vanish(penalty: float) -> void:
 	_breath_player.stop()
 	state = State.DORMANT
 	if _endless:
-		_timer = randf_range(3.0, 6.0)
+		_timer = randf_range(2.0, 4.0)
 	else:
 		_timer = randf_range(11.0, 24.0) * (1.0 - 0.15 * float(_rage))
 	eyes_mat.emission_energy_multiplier = 4.0
