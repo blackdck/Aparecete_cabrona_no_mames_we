@@ -32,6 +32,7 @@ var _step_player: AudioStreamPlayer3D
 
 var lamps: Array[Node] = []
 var exit_door: Node3D
+var main: Node3D
 
 
 func _ready() -> void:
@@ -285,6 +286,25 @@ func _update_interact() -> void:
 			Game.send_message("La calma dura poco, pero calma.", 3.0)
 			Game.set_hint("")
 			target.queue_free()
+	elif target.is_in_group("radio"):
+		var snd_node: Node = target.get_node_or_null("RadioSnd")
+		if target.get_meta("on", false):
+			Game.set_hint("E - Apagar la radio")
+			if interact_just:
+				target.set_meta("on", false)
+				if snd_node != null:
+					snd_node.stop()
+				Game.set_hint("")
+		else:
+			Game.set_hint("E - Encender la radio")
+			if interact_just:
+				target.set_meta("on", true)
+				if snd_node != null:
+					snd_node.play()
+				Game.add_sanity(6.0)
+				Game.send_message("Estatica con susurros al reves. Algo escucha contigo.", 4.0)
+				if main != null and main.entity != null and is_instance_valid(main.entity) and main.entity.has_method("hear_noise"):
+					main.entity.hear_noise()
 	elif target.is_in_group("key"):
 		Game.set_hint("E - Tomar la llave")
 		if interact_just:

@@ -19,12 +19,14 @@ var _event_timer := 10.0
 var _snd_creak: AudioStream
 var _snd_knock: AudioStream
 var _snd_breath: AudioStream
+var _snd_footstep: AudioStream
 var _beacon_player: AudioStreamPlayer3D
 var _beacon_started := false
 var _blackout_left := 0.0
 var _blocked_cells: Array[Vector2i] = []
 var _table_tops: Array[Vector3] = []
 var echo: Node3D
+var radio: StaticBody3D
 var _maze: Array = []
 var _half_w := 0.0
 var _half_h := 0.0
@@ -55,9 +57,11 @@ func _ready() -> void:
 	_ambient_whisper.stream = AudioGen.whispers(11.0)
 	_ambient_whisper.volume_db = -38.0
 	add_child(_ambient_whisper)
+	_place_radio()
 	_snd_creak = AudioGen.creak()
 	_snd_knock = AudioGen.knock()
 	_snd_breath = AudioGen.breath()
+	_snd_footstep = AudioGen.footstep()
 	var drone := AudioStreamPlayer.new()
 	drone.stream = AudioGen.drone(9.0)
 	drone.volume_db = -14.0
@@ -294,6 +298,68 @@ func _bfs_distances(start: Vector2i) -> Dictionary:
 			dist[nxt] = dist[cur] + 1
 			queue.append(nxt)
 	return dist
+
+
+func _place_radio() -> void:
+	if _table_tops.is_empty():
+		return
+	var top: Vector3 = _table_tops[randi() % _table_tops.size()]
+	var body := StaticBody3D.new()
+	body.add_to_group("radio")
+	body.set_meta("on", false)
+	body.position = top + Vector3(0.0, 0.13, 0.0)
+	body.rotation.y = randf_range(0.0, TAU)
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.5, 0.3, 0.2)
+	col.shape = shape
+	body.add_child(col)
+	var wood_tex: Dictionary = TextureGen.wood_dark()
+	var case_mat := StandardMaterial3D.new()
+	case_mat.albedo_texture = wood_tex["albedo"]
+	case_mat.normal_enabled = true
+	case_mat.normal_texture = wood_tex["normal"]
+	case_mat.roughness = 0.8
+	var case_mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.46, 0.26, 0.16)
+	case_mesh.mesh = box
+	case_mesh.material_override = case_mat
+	body.add_child(case_mesh)
+	var grill := MeshInstance3D.new()
+	var grill_mesh := BoxMesh.new()
+	grill_mesh.size = Vector3(0.3, 0.18, 0.02)
+	grill.mesh = grill_mesh
+	var grill_mat := StandardMaterial3D.new()
+	grill_mat.albedo_color = Color(0.08, 0.08, 0.08)
+	grill_mat.roughness = 1.0
+	grill.material_override = grill_mat
+	grill.position = Vector3(0, 0, 0.09)
+	body.add_child(grill)
+	var knob_mat := StandardMaterial3D.new()
+	knob_mat.albedo_color = Color(0.75, 0.72, 0.65)
+	knob_mat.metallic = 0.7
+	knob_mat.roughness = 0.4
+	for kx in [-0.16, 0.16]:
+		var knob := MeshInstance3D.new()
+		var knob_mesh := CylinderMesh.new()
+		knob_mesh.top_radius = 0.025
+		knob_mesh.bottom_radius = 0.025
+		knob_mesh.height = 0.03
+		knob.mesh = knob_mesh
+		knob.material_override = knob_mat
+		knob.rotation.x = PI / 2
+		knob.position = Vector3(float(kx), 0.0, 0.09)
+		body.add_child(knob)
+	var snd := AudioStreamPlayer3D.new()
+	snd.name = "RadioSnd"
+	snd.stream = AudioGen.radio_static()
+	snd.volume_db = -6.0
+	snd.max_distance = 14.0
+	snd.unit_size = 5.0
+	body.add_child(snd)
+	radio = body
+	add_child(body)
 
 
 func _place_pickups() -> void:
@@ -554,6 +620,7 @@ func _spawn_player_and_entity() -> void:
 	player.position = cell_to_world(Vector2i(1, 1)) + Vector3(0, 0.15, 0)
 	add_child(player)
 	player.lamps = get_tree().get_nodes_in_group("lamp")
+	player.main = self
 
 	var entity_script := preload("res://scripts/entity.gd")
 	entity = entity_script.new()
@@ -701,10 +768,16 @@ func _process(delta: float) -> void:
 	if _event_timer <= 0.0:
 		_event_timer = randf_range(22.0, 45.0)
 		_ambient_event()
+	if radio != null and is_instance_valid(radio) and radio.get_meta("on", false):
+		Game.add_sanity(0.5 * delta)
+		if echo != null and is_instance_valid(echo):
+			echo.boost = 0.7
+	elif echo != null and is_instance_valid(echo):
+		echo.boost = 0.0
 
 
 func _ambient_event() -> void:
-	var roll := randi() % 6
+	var roll := randi() % 7
 	match roll:
 		0:
 			flicker_lights()
@@ -721,6 +794,13 @@ func _ambient_event() -> void:
 			var pos := _random_open_pos(4.0, 9.0)
 			_play_at(_snd_breath, pos, randf_range(-12.0, -6.0), randf_range(0.8, 1.1))
 			Game.send_message("Algo respira ahi cerca.", 3.5)
+		6:
+			var sp := _random_open_pos(3.0, 8.0)
+			var steps := randi_range(3, 5)
+			for i in steps:
+				get_tree().create_timer(float(i) * randf_range(0.3, 0.42)).timeout.connect(_play_at.bind(_snd_footstep, sp, randf_range(-10.0, -5.0), randf_range(0.9, 1.15)))
+			if randf() < 0.4:
+				Game.send_message("Esos pasos no son tuyos.", 3.5)
 	_event_timer = randf_range(14.0, 30.0)
 
 

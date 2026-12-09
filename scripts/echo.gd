@@ -7,6 +7,7 @@ const BANISH_LIT := 1.4
 var player: CharacterBody3D
 var main: Node3D
 var active := false
+var boost := 0.0
 
 var _lit_time := 0.0
 var _respawn_t := 0.0
@@ -136,6 +137,7 @@ func _physics_process(delta: float) -> void:
 		speed += 0.5
 	if Game.is_nightmare():
 		speed += 0.25
+	speed += boost
 	if d > 0.1:
 		global_position += to_player.normalized() * speed * delta
 

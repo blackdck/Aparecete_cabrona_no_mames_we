@@ -285,6 +285,10 @@ func _process_frozen(delta: float) -> void:
 		_seen_time += delta
 		Game.add_sanity(-11.0 * delta)
 		eyes_mat.emission_energy_multiplier = 4.0 + 6.0 * (_seen_time / MAX_SEEN_TIME)
+		if _breath_player.playing:
+			var ramp: float = _seen_time / MAX_SEEN_TIME
+			_breath_player.pitch_scale = 1.0 + 0.8 * ramp
+			_breath_player.volume_db = -7.0 + 7.0 * ramp
 	else:
 		_unseen_time += delta
 		if _endless:
@@ -343,9 +347,18 @@ func _face_player() -> void:
 		rotation.y = lerp_angle(rotation.y, target_yaw, 6.0 * get_physics_process_delta_time())
 
 
+func hear_noise() -> void:
+	if Game.ended:
+		return
+	if state == State.DORMANT or state == State.LURKING:
+		_timer = minf(_timer, _timer * 0.5 + 1.0)
+
+
 func _vanish(penalty: float) -> void:
 	visible = false
 	_breath_player.stop()
+	_breath_player.pitch_scale = 1.0
+	_breath_player.volume_db = -7.0
 	state = State.DORMANT
 	if _endless:
 		_timer = randf_range(1.5, 2.5) if Game.is_nightmare() else randf_range(2.0, 4.0)

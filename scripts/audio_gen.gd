@@ -261,3 +261,24 @@ static func key_chime() -> AudioStreamWAV:
 			v += sin(TAU * 1865.0 * t2) * exp(-t2 * 7.0) * 0.18
 		s[i] = v * 0.7
 	return wav_from_samples(s, false)
+
+
+static func radio_static() -> AudioStreamWAV:
+	var duration := 3.0
+	var n := int(duration * SAMPLE_RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 71
+	var prev := 0.0
+	for i in n:
+		var t := float(i) / SAMPLE_RATE
+		var white := rng.randf_range(-1.0, 1.0)
+		prev = prev * 0.72 + white * 0.28
+		var tone := sin(TAU * (440.0 + 30.0 * sin(TAU * 0.13 * t)) * t) * 0.06
+		var crackle := 0.0
+		if rng.randf() < 0.004:
+			crackle = rng.randf_range(-0.6, 0.6)
+		var whisperish := sin(TAU * (180.0 + 60.0 * sin(TAU * 0.7 * t)) * t) * prev * 0.6
+		s[i] = (prev * 0.45 + tone + crackle * 0.5 + whisperish) * 0.5
+	return wav_from_samples(s, true)
