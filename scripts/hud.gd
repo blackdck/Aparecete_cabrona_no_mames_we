@@ -16,6 +16,7 @@ var note_label: Label
 var end_overlay: ColorRect
 var end_title: Label
 var end_reason: Label
+var end_stats: Label
 var intro_box: VBoxContainer
 
 var _message_time := 0.0
@@ -127,11 +128,24 @@ void fragment() {
 	end_reason = _make_label(24, Color(0.8, 0.78, 0.75))
 	end_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var again := _make_label(17, Color(0.5, 0.5, 0.55))
-	again.text = "Haz clic para despertar de nuevo..."
+	again.text = "Haz clic o toca para despertar de nuevo..."
 	again.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_stats = _make_label(19, Color(0.65, 0.6, 0.55))
+	end_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	end_box.add_child(end_title)
 	end_box.add_child(end_reason)
+	end_box.add_child(end_stats)
 	end_box.add_child(again)
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 24)
+	var retry_btn := _make_menu_button("REINTENTAR")
+	retry_btn.pressed.connect(_on_retry)
+	btn_row.add_child(retry_btn)
+	var menu_btn := _make_menu_button("MENU")
+	menu_btn.pressed.connect(_on_menu)
+	btn_row.add_child(menu_btn)
+	end_box.add_child(btn_row)
 	end_overlay.add_child(end_box)
 
 	intro_box = VBoxContainer.new()
@@ -187,6 +201,7 @@ func _on_game_ended(victory: bool, reason: String) -> void:
 		end_title.text = "HAS SALIDO"
 		end_title.add_theme_color_override("font_color", Color(0.55, 0.75, 0.45))
 	end_reason.text = reason
+	end_stats.text = "Sobreviviste %s - %s" % [Game.elapsed_text(), Game.difficulty_name()]
 	message_label.text = ""
 	hint_label.text = ""
 
@@ -229,3 +244,40 @@ func _unhandled_input(event: InputEvent) -> void:
 	if tapped:
 		Game.reset()
 		get_tree().reload_current_scene()
+
+
+func _make_menu_button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(240, 64)
+	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_color_override("font_color", Color(0.85, 0.82, 0.8))
+	b.add_theme_color_override("font_pressed_color", Color(0.9, 0.3, 0.3))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.45, 0.4))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.05, 0.08, 0.85)
+	style.set_corner_radius_all(10)
+	style.set_border_width_all(2)
+	style.border_color = Color(0.45, 0.1, 0.1, 0.8)
+	b.add_theme_stylebox_override("normal", style)
+	var pressed := style.duplicate()
+	pressed.bg_color = Color(0.16, 0.03, 0.03, 0.9)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("hover", style)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return b
+
+
+func _on_retry() -> void:
+	if not Game.ended:
+		return
+	Game.reset()
+	get_tree().reload_current_scene()
+
+
+func _on_menu() -> void:
+	if not Game.ended:
+		return
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")

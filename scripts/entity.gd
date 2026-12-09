@@ -130,6 +130,8 @@ func _skin_material(seed_val: int, tint: Color) -> StandardMaterial3D:
 func _on_notes_changed(count: int) -> void:
 	_rage = count
 	_hunt_speed = 2.5 + 0.26 * float(_rage)
+	if Game.is_nightmare():
+		_hunt_speed += 0.45
 	if count >= Game.TOTAL_NOTES and not _endless:
 		_endless = true
 		_start_final_hunt()
@@ -286,8 +288,8 @@ func _process_frozen(delta: float) -> void:
 	else:
 		_unseen_time += delta
 		if _endless:
-			var creep := global_position.direction_to(player.global_position) * 0.4 * delta
-			global_position += creep
+			var creep_speed := 0.75 if Game.is_nightmare() else 0.4
+			global_position += global_position.direction_to(player.global_position) * creep_speed * delta
 		if _unseen_time > 0.7:
 			state = State.LURKING
 			eyes_mat.emission_energy_multiplier = 4.0
@@ -346,9 +348,11 @@ func _vanish(penalty: float) -> void:
 	_breath_player.stop()
 	state = State.DORMANT
 	if _endless:
-		_timer = randf_range(2.0, 4.0)
+		_timer = randf_range(1.5, 2.5) if Game.is_nightmare() else randf_range(2.0, 4.0)
 	else:
 		_timer = randf_range(11.0, 24.0) * (1.0 - 0.15 * float(_rage))
+		if Game.is_nightmare():
+			_timer *= 0.8
 	eyes_mat.emission_energy_multiplier = 4.0
 	Game.add_sanity(-penalty)
 	player.disturb_flashlight(1.6)

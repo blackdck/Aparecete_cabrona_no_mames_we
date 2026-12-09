@@ -12,6 +12,21 @@ const TOTAL_NOTES := 5
 var sanity := 100.0
 var notes_found := 0
 var ended := false
+var difficulty := 0
+var start_ms := 0
+
+
+func difficulty_name() -> String:
+	return "PESADILLA" if difficulty == 1 else "NORMAL"
+
+
+func is_nightmare() -> bool:
+	return difficulty == 1
+
+
+func elapsed_text() -> String:
+	var secs := int(float(Time.get_ticks_msec() - start_ms) / 1000.0)
+	return "%d:%02d" % [secs / 60, secs % 60]
 
 
 func _ready() -> void:
@@ -42,6 +57,7 @@ func reset() -> void:
 	sanity = 100.0
 	notes_found = 0
 	ended = false
+	start_ms = Time.get_ticks_msec()
 
 
 func add_sanity(amount: float) -> void:

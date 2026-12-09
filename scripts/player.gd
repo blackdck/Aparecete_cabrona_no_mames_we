@@ -222,9 +222,9 @@ func _update_heartbeat_sanity(delta: float) -> void:
 	if Game.sanity <= 0.0:
 		return
 	if sanity_in_lamp_light:
-		Game.add_sanity(2.1 * delta)
+		Game.add_sanity((1.7 if Game.is_nightmare() else 2.1) * delta)
 	elif not light_on:
-		Game.add_sanity(-2.3 * delta)
+		Game.add_sanity((3.0 if Game.is_nightmare() else 2.3) * delta)
 
 
 func _update_audio_mix(delta: float) -> void:
